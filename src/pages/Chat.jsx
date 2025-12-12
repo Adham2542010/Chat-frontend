@@ -2802,37 +2802,25 @@ const Chat = () => {
   }, [messages]);
 
   const loadOlderMessages = React.useCallback(async () => {
-    console.log('[loadOlderMessages] Called', { 
-      conversationId: conversation?._id, 
-      loadingOlderMessages, 
-      hasMoreMessages,
-      oldestMessage: oldestMessageRef.current?.createdAt
-    });
-    
-    if (!conversation?._id || loadingOlderMessages || !hasMoreMessages) {
-      console.log('[loadOlderMessages] Early return - conditions not met');
-      return;
-    }
+    if (!conversation?._id || loadingOlderMessages || !hasMoreMessages) return;
 
     const oldestMessage = oldestMessageRef.current;
-    if (!oldestMessage || !oldestMessage.createdAt) {
-      console.log('[loadOlderMessages] Early return - no oldest message');
-      return;
-    }
+    if (!oldestMessage || !oldestMessage.createdAt) return;
 
     // Set flag to prevent any scroll-to-bottom behavior
     isLoadingOlderRef.current = true;
     setLoadingOlderMessages(true);
-    console.log('[loadOlderMessages] Starting load...');
 
     // Store scroll position BEFORE any state changes
     const container = messagesContainerRef.current;
-    const previousScrollHeight = container?.scrollHeight || 0;
-    // Also store the first visible message element for more reliable restoration
-    const firstMessageEl = container?.querySelector('[data-message-id]');
-    const firstMessageId = firstMessageEl?.getAttribute('data-message-id');
-    const firstMessageOffsetTop = firstMessageEl?.offsetTop || 0;
-    const scrollTopBefore = container?.scrollTop || 0;
+    if (!container) {
+      isLoadingOlderRef.current = false;
+      setLoadingOlderMessages(false);
+      return;
+    }
+    
+    const previousScrollHeight = container.scrollHeight;
+    const scrollTopBefore = container.scrollTop;
 
     try {
       const beforeDate = new Date(oldestMessage.createdAt).toISOString();
@@ -2840,11 +2828,6 @@ const Chat = () => {
 
       const newMessages = response.data.messages || response.data;
       const hasMore = response.data.hasMore !== undefined ? response.data.hasMore : false;
-      console.log('[loadOlderMessages] Got response', { 
-        messagesCount: newMessages?.length, 
-        hasMore,
-        response: response.data 
-      });
 
       if (Array.isArray(newMessages) && newMessages.length > 0) {
         // Prepend older messages without animation
@@ -2857,45 +2840,23 @@ const Chat = () => {
           }
         });
 
-        // Batch state updates - use functional update to ensure we get latest state
-        setMessages(prev => [...olderMessages, ...prev]);
+        // Update hasMore BEFORE setting messages to prevent re-trigger
         setHasMoreMessages(hasMore);
-
-        // Restore scroll position after React renders
-        // Use multiple strategies for reliability
-        const restoreScroll = () => {
-          if (!container) return;
-          
-          // Method 1: Try to find the first message that was visible before and restore relative position
-          if (firstMessageId) {
-            const targetEl = container.querySelector(`[data-message-id="${firstMessageId}"]`);
-            if (targetEl) {
-              const newOffsetTop = targetEl.offsetTop;
-              const offsetDiff = newOffsetTop - firstMessageOffsetTop;
-              container.scrollTop = scrollTopBefore + offsetDiff;
-              return;
-            }
-          }
-          
-          // Method 2: Fallback to scroll height difference
-          const newScrollHeight = container.scrollHeight;
-          const scrollDifference = newScrollHeight - previousScrollHeight;
-          container.scrollTop = scrollDifference;
-        };
-
-        // Use a combination of RAF and setTimeout for reliable timing
-        // First RAF waits for React to schedule the update
-        requestAnimationFrame(() => {
-          // Second RAF waits for the actual DOM paint
-          requestAnimationFrame(() => {
-            // Small timeout to ensure layout is complete
-            setTimeout(() => {
-              restoreScroll();
-              // Clear the loading flag after scroll is restored
-              isLoadingOlderRef.current = false;
-            }, 10);
-          });
+        
+        // Use flushSync to ensure immediate DOM update for scroll restoration
+        // This prevents the "lag" by making the update synchronous
+        const { flushSync } = await import('react-dom');
+        flushSync(() => {
+          setMessages(prev => [...olderMessages, ...prev]);
         });
+
+        // Restore scroll position immediately after synchronous update
+        const newScrollHeight = container.scrollHeight;
+        const scrollDifference = newScrollHeight - previousScrollHeight;
+        container.scrollTop = scrollTopBefore + scrollDifference;
+        
+        // Clear the loading flag
+        isLoadingOlderRef.current = false;
       } else {
         setHasMoreMessages(false);
         isLoadingOlderRef.current = false;
@@ -2947,16 +2908,8 @@ const Chat = () => {
       const scrollTop = container.scrollTop;
 
       // Check if near top (within 300px) for loading older messages
-      if (scrollTop < 300) {
-        console.log('[scroll] Near top', { 
-          scrollTop, 
-          hasMore: hasMoreMessagesRef.current, 
-          loading: loadingOlderMessagesRef.current 
-        });
-        if (hasMoreMessagesRef.current && !loadingOlderMessagesRef.current) {
-          console.log('[scroll] Triggering loadOlderMessages');
-          loadOlderMessagesRef.current();
-        }
+      if (scrollTop < 300 && hasMoreMessagesRef.current && !loadingOlderMessagesRef.current) {
+        loadOlderMessagesRef.current();
       }
     };
 
