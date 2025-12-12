@@ -2814,7 +2814,7 @@ const Chat = () => {
     isLoadingOlderRef.current = true;
     setLoadingOlderMessages(true);
 
-    // Save current scroll position
+    // Save current scroll position BEFORE anything changes
     const scrollTopBefore = container.scrollTop;
     const scrollHeightBefore = container.scrollHeight;
 
@@ -2836,34 +2836,43 @@ const Chat = () => {
           }
         });
 
+        // Update messages state
         setHasMoreMessages(hasMore);
         setMessages(prev => [...olderMessages, ...prev]);
 
-        // Restore scroll position after DOM updates
-        // Use requestAnimationFrame to wait for React to render
+        // IMPORTANT: Don't set loadingOlderMessages to false yet!
+        // Wait for scroll restoration to complete first
+        
+        // Use multiple RAFs to ensure DOM is fully updated
         requestAnimationFrame(() => {
-          const scrollHeightAfter = container.scrollHeight;
-          const addedHeight = scrollHeightAfter - scrollHeightBefore;
-          // Keep user at same visual position by adding the height of new content
-          container.scrollTop = scrollTopBefore + addedHeight;
-          
-          // Clear flag after scroll is restored
-          setTimeout(() => {
-            isLoadingOlderRef.current = false;
-          }, 100);
+          requestAnimationFrame(() => {
+            // Now restore scroll position
+            const scrollHeightAfter = container.scrollHeight;
+            const addedHeight = scrollHeightAfter - scrollHeightBefore;
+            container.scrollTop = scrollTopBefore + addedHeight;
+            
+            // NOW it's safe to clear the loading state
+            setLoadingOlderMessages(false);
+            
+            // Clear the ref flag after a short delay
+            setTimeout(() => {
+              isLoadingOlderRef.current = false;
+            }, 50);
+          });
         });
       } else {
         setHasMoreMessages(false);
+        setLoadingOlderMessages(false);
         isLoadingOlderRef.current = false;
       }
     } catch (error) {
       if (process.env.NODE_ENV === 'development') {
         console.error('Error loading older messages:', error);
       }
-      isLoadingOlderRef.current = false;
-    } finally {
       setLoadingOlderMessages(false);
+      isLoadingOlderRef.current = false;
     }
+    // NO finally block - we handle setLoadingOlderMessages in each path
   }, [conversation?._id, loadingOlderMessages, hasMoreMessages]);
 
   // Refs to avoid stale closures in scroll handler
