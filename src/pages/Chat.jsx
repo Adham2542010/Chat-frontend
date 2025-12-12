@@ -998,8 +998,6 @@ const Chat = () => {
   // Scroll to bottom when switching conversation
   useEffect(() => {
     const id = setTimeout(() => {
-      // Don't scroll to bottom if we're loading older messages
-      if (isLoadingOlderRef.current) return;
       if (messagesEndRef.current) {
         messagesEndRef.current.scrollIntoView({ behavior: 'auto', block: 'end' });
       }
@@ -2788,10 +2786,8 @@ const Chat = () => {
     socket.emit('typing_stop', conversation._id);
   }, [socket, conversation]);
 
-  // Load older messages when scrolling to top
-  // Ref to store oldest message for pagination (avoids dependency on messages array)
+  // Load older messages - simple button-based approach
   const oldestMessageRef = React.useRef(null);
-  // Flag to prevent scroll-to-bottom while loading older messages
   const isLoadingOlderRef = React.useRef(false);
   
   // Update oldest message ref when messages change
@@ -2801,22 +2797,15 @@ const Chat = () => {
     }
   }, [messages]);
 
+  // Simple load more function - triggered by button click
   const loadOlderMessages = React.useCallback(async () => {
     if (!conversation?._id || loadingOlderMessages || !hasMoreMessages) return;
 
     const oldestMessage = oldestMessageRef.current;
     if (!oldestMessage || !oldestMessage.createdAt) return;
 
-    const container = messagesContainerRef.current;
-    if (!container) return;
-
-    // Set flag to prevent any scroll-to-bottom behavior
     isLoadingOlderRef.current = true;
     setLoadingOlderMessages(true);
-
-    // Save current scroll position BEFORE anything changes
-    const scrollTopBefore = container.scrollTop;
-    const scrollHeightBefore = container.scrollHeight;
 
     try {
       const beforeDate = new Date(oldestMessage.createdAt).toISOString();
@@ -2826,102 +2815,30 @@ const Chat = () => {
       const hasMore = response.data.hasMore !== undefined ? response.data.hasMore : false;
 
       if (Array.isArray(newMessages) && newMessages.length > 0) {
-        // Prepend older messages without animation
         const olderMessages = newMessages.map(msg => ({ ...msg, animate: false }));
         
-        // Track message versions for conflict detection
         olderMessages.forEach(msg => {
           if (msg.version) {
             messageVersionsRef.current.set(msg._id, msg.version);
           }
         });
 
-        // Update messages state
         setHasMoreMessages(hasMore);
         setMessages(prev => [...olderMessages, ...prev]);
-
-        // IMPORTANT: Don't set loadingOlderMessages to false yet!
-        // Wait for scroll restoration to complete first
-        
-        // Use multiple RAFs to ensure DOM is fully updated
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            // Now restore scroll position
-            const scrollHeightAfter = container.scrollHeight;
-            const addedHeight = scrollHeightAfter - scrollHeightBefore;
-            container.scrollTop = scrollTopBefore + addedHeight;
-            
-            // NOW it's safe to clear the loading state
-            setLoadingOlderMessages(false);
-            
-            // Clear the ref flag after a short delay
-            setTimeout(() => {
-              isLoadingOlderRef.current = false;
-            }, 50);
-          });
-        });
       } else {
         setHasMoreMessages(false);
-        setLoadingOlderMessages(false);
-        isLoadingOlderRef.current = false;
       }
     } catch (error) {
       if (process.env.NODE_ENV === 'development') {
         console.error('Error loading older messages:', error);
       }
+    } finally {
       setLoadingOlderMessages(false);
       isLoadingOlderRef.current = false;
     }
-    // NO finally block - we handle setLoadingOlderMessages in each path
   }, [conversation?._id, loadingOlderMessages, hasMoreMessages]);
 
-  // Refs to avoid stale closures in scroll handler
-  const hasMoreMessagesRef = React.useRef(hasMoreMessages);
-  const loadingOlderMessagesRef = React.useRef(loadingOlderMessages);
-  const loadOlderMessagesRef = React.useRef(loadOlderMessages);
-  
-  React.useEffect(() => {
-    hasMoreMessagesRef.current = hasMoreMessages;
-  }, [hasMoreMessages]);
-  
-  React.useEffect(() => {
-    loadingOlderMessagesRef.current = loadingOlderMessages;
-  }, [loadingOlderMessages]);
-  
-  React.useEffect(() => {
-    loadOlderMessagesRef.current = loadOlderMessages;
-  }, [loadOlderMessages]);
 
-  // Handle scroll detection for infinite scroll - combined with main scroll handler
-  // This effect adds the "load older messages" check to the existing scroll handling
-  useEffect(() => {
-    const container = messagesContainerRef.current;
-    if (!container) return;
-
-    let lastLoadCheck = 0;
-    const loadThrottleMs = 200; // Throttle load checks
-
-    const handleScrollForLoad = () => {
-      // Don't check during initial load
-      if (isInitialLoad) return;
-      
-      const now = Date.now();
-      if (now - lastLoadCheck < loadThrottleMs) return;
-      lastLoadCheck = now;
-
-      const scrollTop = container.scrollTop;
-
-      // Check if near top (within 300px) for loading older messages
-      if (scrollTop < 300 && hasMoreMessagesRef.current && !loadingOlderMessagesRef.current) {
-        loadOlderMessagesRef.current();
-      }
-    };
-
-    container.addEventListener('scroll', handleScrollForLoad, { passive: true });
-    return () => {
-      container.removeEventListener('scroll', handleScrollForLoad);
-    };
-  }, [isInitialLoad]); // Only depend on isInitialLoad, use refs for everything else
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -2939,8 +2856,6 @@ const Chat = () => {
 
   // Helper to force scroll to the very bottom
   const scrollToBottom = (behavior = 'smooth') => {
-    // Don't scroll to bottom if we're loading older messages
-    if (isLoadingOlderRef.current) return;
     try {
       const el = messagesContainerRef.current;
       // First attempt: scroll the anchor into view
@@ -2954,15 +2869,12 @@ const Chat = () => {
       setHasNewMessageIndicator(false);
 
       // Robust retries to guarantee absolute bottom even after async layout (images, fonts)
-      // BUT always check if we're loading older messages first
       const ensureAbsoluteBottom = () => {
-        if (!el || isLoadingOlderRef.current) return;
+        if (!el) return;
         el.scrollTop = el.scrollHeight;
       };
       // Next frame
       requestAnimationFrame(ensureAbsoluteBottom);
-      // Microtask-ish delay
-      setTimeout(ensureAbsoluteBottom, 0);
       // Short delays for late content
       setTimeout(ensureAbsoluteBottom, 100);
       setTimeout(ensureAbsoluteBottom, 300);
@@ -4174,9 +4086,7 @@ const Chat = () => {
                 onClick={() => setFocusedMessageId(null)}
                 style={{ 
                   contain: 'strict',
-                  overscrollBehavior: 'contain',
-                  overflowAnchor: 'none',
-                  scrollBehavior: 'auto'
+                  overscrollBehavior: 'contain'
                 }}
               >
                 {!conversation ? (
@@ -4208,13 +4118,26 @@ const Chat = () => {
                   </div>
                 ) : (
                   <div className="space-y-0.5">
-                    {/* Top loader for older messages */}
-                    {loadingOlderMessages && (
-                      <div className="flex justify-center py-4" ref={messagesTopRef}>
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
-                          <span className="text-xs sm:text-sm">{t('chat.loadingMessages')}</span>
-                        </div>
+                    {/* Load More button for older messages */}
+                    {hasMoreMessages && (
+                      <div className="flex justify-center py-3" ref={messagesTopRef}>
+                        <button
+                          onClick={loadOlderMessages}
+                          disabled={loadingOlderMessages}
+                          className="flex items-center gap-2 px-4 py-2 text-xs sm:text-sm text-muted-foreground hover:text-foreground bg-muted/50 hover:bg-muted rounded-full transition-colors disabled:opacity-50"
+                        >
+                          {loadingOlderMessages ? (
+                            <>
+                              <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-current"></div>
+                              <span>{t('chat.loadingMessages')}</span>
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown className="h-3 w-3 rotate-180" />
+                              <span>{t('chat.loadMore', 'Load older messages')}</span>
+                            </>
+                          )}
+                        </button>
                       </div>
                     )}
 
