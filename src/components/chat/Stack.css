@@ -1,0 +1,74 @@
+.stack-container {
+  position: relative;
+  perspective: 600px;
+  /* GPU acceleration */
+  transform: translateZ(0);
+  will-change: contents;
+}
+
+.card-rotate {
+  position: absolute;
+  cursor: grab;
+  /* GPU layer for smooth dragging */
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+.card {
+  border-radius: 16px;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background: #f0f0f0;
+  /* GPU acceleration for transforms */
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+.card-image {
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Dark mode adjustments */
+.dark .card {
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  background: #2a2a2a;
+}
+
+/* Weak device optimizations */
+@media (prefers-reduced-motion: reduce) {
+  .stack-container {
+    perspective: none;
+  }
+  
+  .card-rotate,
+  .card {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Low memory device optimizations */
+@media (max-device-memory: 4gb), (max-resolution: 1dppx) {
+  .stack-container {
+    perspective: 400px;
+  }
+  
+  .card {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    border-width: 2px;
+  }
+  
+  .card-rotate {
+    will-change: auto;
+  }
+  
+  .dark .card {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+}

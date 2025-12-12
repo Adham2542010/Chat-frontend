@@ -1,0 +1,989 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@layer base {
+  :root {
+    --radius: 0.65rem;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.141 0.005 285.823);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.141 0.005 285.823);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.141 0.005 285.823);
+    --primary: oklch(0.488 0.243 264.376);
+    /* Default blue */
+    --primary-foreground: oklch(0.97 0.014 254.604);
+    --secondary: oklch(0.967 0.001 286.375);
+    --secondary-foreground: oklch(0.21 0.006 285.885);
+    --muted: oklch(0.967 0.001 286.375);
+    --muted-foreground: oklch(0.552 0.016 285.938);
+    --accent: oklch(0.967 0.001 286.375);
+    --accent-foreground: oklch(0.21 0.006 285.885);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.92 0.004 286.32);
+    --input: oklch(0.92 0.004 286.32);
+    --ring: oklch(0.708 0 0);
+    --chart-1: oklch(0.809 0.105 251.813);
+    --chart-2: oklch(0.623 0.214 259.815);
+    --chart-3: oklch(0.546 0.245 262.881);
+    --chart-4: oklch(0.488 0.243 264.376);
+    --chart-5: oklch(0.424 0.199 265.638);
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.141 0.005 285.823);
+    --sidebar-primary: oklch(0.546 0.245 262.881);
+    --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
+    --sidebar-accent: oklch(0.967 0.001 286.375);
+    --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
+    --sidebar-border: oklch(0.92 0.004 286.32);
+    --sidebar-ring: oklch(0.708 0 0);
+  }
+
+  .dark {
+    --background: oklch(0.141 0.005 285.823);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.21 0.006 285.885);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.21 0.006 285.885);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.488 0.243 264.376);
+    /* Default blue */
+    --primary-foreground: oklch(0.97 0.014 254.604);
+    --secondary: oklch(0.274 0.006 286.033);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.274 0.006 286.033);
+    --muted-foreground: oklch(0.705 0.015 286.067);
+    --accent: oklch(0.274 0.006 286.033);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.809 0.105 251.813);
+    --chart-2: oklch(0.623 0.214 259.815);
+    --chart-3: oklch(0.546 0.245 262.881);
+    --chart-4: oklch(0.488 0.243 264.376);
+    --chart-5: oklch(0.424 0.199 265.638);
+    --sidebar: oklch(0.21 0.006 285.885);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.623 0.214 259.815);
+    --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
+    --sidebar-accent: oklch(0.274 0.006 286.033);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.439 0 0);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Generic media responsiveness for attachments */
+.media-responsive,
+.media-responsive img,
+.media-responsive video,
+.media-responsive canvas {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Prevent layout shift by ensuring long words/URLs break */
+.break-words-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --animate-caret-blink: caret-blink 1.25s ease-out infinite;
+
+  @keyframes caret-blink {
+
+    0%,
+    70%,
+    100% {
+      opacity: 1;
+    }
+
+    20%,
+    50% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes caret-blink {
+
+    0%,
+    70%,
+    100% {
+      opacity: 1;
+    }
+
+    20%,
+    50% {
+      opacity: 0;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  /* Force Apple emoji style for all emojis on the website */
+  /* Prioritize Apple Color Emoji font for consistent emoji rendering */
+  * {
+    font-family: system-ui, -apple-system, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", sans-serif;
+  }
+
+  /* Ensure emojis in messages and text areas use Apple style */
+  p,
+  span,
+  div,
+  textarea,
+  input,
+  button {
+    font-family: system-ui, -apple-system, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", sans-serif;
+  }
+
+  /* Specific styling for message content to ensure emoji consistency */
+  .message-content,
+  [class*="message"],
+  [dir],
+  .emoji-support {
+    font-family: system-ui, -apple-system, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", sans-serif;
+    /* Ensure emojis render properly */
+    font-feature-settings: "liga" 1, "kern" 1;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Ensure emojis in textareas and inputs are properly sized */
+  textarea.emoji-support,
+  input.emoji-support {
+    line-height: 1.5;
+    font-size: inherit;
+  }
+
+  /* Proper emoji rendering in messages */
+  .message-content {
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+    /* Ensure emojis don't break layout */
+    unicode-bidi: plaintext;
+  }
+
+  /* Improved scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-muted/50;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-foreground/30;
+  }
+
+  /* Hide scrollbar utility */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Enhanced focus states */
+.focus-ring:focus-visible {
+  @apply outline-2 outline-offset-2 outline-ring;
+}
+
+/* Improved chat message styles */
+.message-own {
+  @apply bg-primary text-primary-foreground shadow-sm;
+}
+
+.message-other {
+  @apply bg-card text-card-foreground border border-border shadow-sm;
+}
+
+/* Enhanced button states */
+.btn-interactive {
+  @apply transition-all duration-200 hover:scale-105 active:scale-95;
+}
+
+/* Improved input styles */
+.input-enhanced {
+  @apply transition-all duration-200 focus:ring-2 focus:ring-primary/20 focus:border-primary;
+}
+
+/* Gradient backgrounds */
+.gradient-bg {
+  background: linear-gradient(135deg, hsl(var(--primary)/0.05) 0%, hsl(var(--secondary)/0.05) 100%);
+}
+
+/* Card hover effects */
+.card-hover {
+  @apply transition-all duration-300 hover:shadow-md hover:translate-y-[-2px];
+}
+
+/* Status indicators */
+.status-online {
+  @apply bg-green-500 ring-2 ring-background;
+}
+
+.status-offline {
+  @apply bg-muted-foreground/50 ring-2 ring-background;
+}
+
+.status-typing {
+  @apply bg-primary ring-2 ring-background animate-pulse;
+}
+
+
+.typing-indicator {
+  width: 60px;
+  height: 30px;
+  position: relative;
+  z-index: 4;
+}
+
+.typing-circle {
+  width: 8px;
+  height: 8px;
+  position: absolute;
+  border-radius: 50%;
+  background-color: #000;
+  left: 15%;
+  transform-origin: 50%;
+  animation: typing-circle7124 0.5s alternate infinite ease;
+}
+
+.dark .typing-circle {
+  background-color: #fff;
+}
+
+@keyframes typing-circle7124 {
+  0% {
+    top: 20px;
+    height: 5px;
+    border-radius: 50px 50px 25px 25px;
+    transform: scaleX(1.7);
+  }
+
+  40% {
+    height: 8px;
+    border-radius: 50%;
+    transform: scaleX(1);
+  }
+
+  100% {
+    top: 0%;
+  }
+}
+
+.typing-circle:nth-child(2) {
+  left: 45%;
+  animation-delay: 0.2s;
+}
+
+.typing-circle:nth-child(3) {
+  left: auto;
+  right: 15%;
+  animation-delay: 0.3s;
+}
+
+.typing-shadow {
+  width: 5px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.2);
+  position: absolute;
+  top: 30px;
+  transform-origin: 50%;
+  z-index: 3;
+  left: 15%;
+  filter: blur(1px);
+  animation: typing-shadow046 0.5s alternate infinite ease;
+}
+
+@keyframes typing-shadow046 {
+  0% {
+    transform: scaleX(1.5);
+  }
+
+  40% {
+    transform: scaleX(1);
+    opacity: 0.7;
+  }
+
+  100% {
+    transform: scaleX(0.2);
+    opacity: 0.4;
+  }
+}
+
+.typing-shadow:nth-child(4) {
+  left: 45%;
+  animation-delay: 0.2s;
+}
+
+.typing-shadow:nth-child(5) {
+  left: auto;
+  right: 15%;
+  animation-delay: 0.3s;
+}
+
+/* Wider Voice Message Styles */
+.voice-message-own {
+  background: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary)/0.9) 100%) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  min-width: 280px;
+  max-width: 400px;
+  width: auto;
+}
+
+.voice-message-other {
+  background: linear-gradient(135deg, hsl(var(--muted)) 0%, hsl(var(--muted)/0.9) 100%) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  min-width: 280px;
+  max-width: 400px;
+  width: auto;
+}
+
+/* Enhanced Voice Wave Animation */
+@keyframes voiceWave {
+
+  0%,
+  100% {
+    transform: scaleY(0.6);
+    opacity: 0.7;
+  }
+
+  25% {
+    transform: scaleY(1.1);
+    opacity: 0.9;
+  }
+
+  50% {
+    transform: scaleY(1.4);
+    opacity: 1;
+  }
+
+  75% {
+    transform: scaleY(0.9);
+    opacity: 0.8;
+  }
+}
+
+.voice-wave-bar {
+  animation: voiceWave 1.2s ease-in-out infinite;
+}
+
+/* Progress bar customization for wider version */
+.voice-message-own input[type="range"]::-webkit-slider-thumb,
+.voice-message-other input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  height: 18px;
+  width: 18px;
+  border-radius: 50%;
+  background: currentColor;
+  cursor: pointer;
+  border: 3px solid white;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: all 0.2s ease;
+}
+
+.voice-message-own input[type="range"]::-webkit-slider-thumb:hover,
+.voice-message-other input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+}
+
+.voice-message-own input[type="range"]::-moz-range-thumb,
+.voice-message-other input[type="range"]::-moz-range-thumb {
+  height: 18px;
+  width: 18px;
+  border-radius: 50%;
+  background: currentColor;
+  cursor: pointer;
+  border: 3px solid white;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: all 0.2s ease;
+  border: none;
+}
+
+/* Enhanced hover effects */
+.voice-message-own,
+.voice-message-other {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.voice-message-own:hover,
+.voice-message-other:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+/* Responsive design for wider voice messages */
+@media (max-width: 640px) {
+
+  .voice-message-own,
+  .voice-message-other {
+    min-width: 260px;
+    max-width: 320px;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .voice-message-own .voice-wave-bar,
+  .voice-message-other .voice-wave-bar {
+    width: 1px;
+  }
+}
+
+/* Smooth transitions for all interactive elements */
+.voice-message-own *,
+.voice-message-other * {
+  transition: all 0.2s ease;
+}
+
+/* Custom Small Play/Pause Animation Styles */
+.play_contain_small {
+  width: 32px;
+  height: 32px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.play_btn_small {
+  background-color: transparent;
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  transition: all 0.25s;
+  position: relative;
+}
+
+.play_btn_small span {
+  background-color: currentColor;
+  width: 100%;
+  height: 1.5px;
+  position: absolute;
+  transform-origin: 0% 0%;
+  transition: all 0.25s;
+}
+
+.play_btn_small span:nth-child(1) {
+  top: 25%;
+  left: 50%;
+  transform: rotate(30deg) translate(-50%, -50%);
+  transition-timing-function: cubic-bezier(.75, 0, .9, 1);
+}
+
+.play_contain_small.trigger .play_btn_small span:nth-child(1) {
+  top: 50% !important;
+  left: 70% !important;
+  transform: rotate(-90deg) translate(-50%, -50%) !important;
+}
+
+.play_btn_small span:nth-child(2) {
+  top: 50%;
+  left: 5%;
+  transform: rotate(90deg) translate(-50%, -50%);
+  transition-timing-function: cubic-bezier(0.5, 0.5, 0.25, 1.5);
+}
+
+.play_contain_small.trigger .play_btn_small span:nth-child(2) {
+  top: 50% !important;
+  left: 30% !important;
+  transform: rotate(90deg) translate(-50%, -50%) !important;
+  transition-delay: 0.5s;
+}
+
+.play_btn_small span:nth-child(3) {
+  top: 75%;
+  left: 50%;
+  transform: rotate(-30deg) translate(-50%, -50%);
+  transition-timing-function: cubic-bezier(.75, 0, .9, 1);
+}
+
+.play_contain_small.trigger .play_btn_small span:nth-child(3) {
+  top: 50% !important;
+  left: 70% !important;
+  transform: rotate(90deg) translate(-50%, -50%) !important;
+  transition-delay: 0.25s;
+}
+
+/* Ensure proper colors for light/dark mode */
+.play_btn_small span {
+  background-color: currentColor;
+}
+
+/* Extra small play button for profile song */
+.play_contain_xs {
+  width: 24px;
+  height: 24px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.play_btn_xs {
+  background-color: transparent;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  transition: all 0.25s;
+  position: relative;
+}
+
+.play_btn_xs span {
+  background-color: currentColor;
+  width: 100%;
+  height: 1.5px;
+  position: absolute;
+  transform-origin: 0% 0%;
+  transition: all 0.25s;
+}
+
+.play_btn_xs span:nth-child(1) {
+  top: 25%;
+  left: 50%;
+  transform: rotate(30deg) translate(-50%, -50%);
+  transition-timing-function: cubic-bezier(.75, 0, .9, 1);
+}
+
+.play_contain_xs.trigger .play_btn_xs span:nth-child(1) {
+  top: 50% !important;
+  left: 70% !important;
+  transform: rotate(-90deg) translate(-50%, -50%) !important;
+}
+
+.play_btn_xs span:nth-child(2) {
+  top: 50%;
+  left: 5%;
+  transform: rotate(90deg) translate(-50%, -50%);
+  transition-timing-function: cubic-bezier(0.5, 0.5, 0.25, 1.5);
+}
+
+.play_contain_xs.trigger .play_btn_xs span:nth-child(2) {
+  top: 50% !important;
+  left: 30% !important;
+  transform: rotate(90deg) translate(-50%, -50%) !important;
+  transition-delay: 0.5s;
+}
+
+.play_btn_xs span:nth-child(3) {
+  top: 75%;
+  left: 50%;
+  transform: rotate(-30deg) translate(-50%, -50%);
+  transition-timing-function: cubic-bezier(.75, 0, .9, 1);
+}
+
+.play_contain_xs.trigger .play_btn_xs span:nth-child(3) {
+  top: 50% !important;
+  left: 70% !important;
+  transform: rotate(90deg) translate(-50%, -50%) !important;
+  transition-delay: 0.25s;
+}
+
+/* Global Smooth Scroll */
+html {
+  scroll-behavior: smooth;
+}
+
+
+/* ===== PERFORMANCE OPTIMIZATIONS ===== */
+
+/* GPU acceleration for animations */
+.gpu-accelerated {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  perspective: 1000px;
+}
+
+/* Optimized message animations */
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-message-in {
+  animation: message-in 0.2s ease-out forwards;
+}
+
+/* Typing dots animation - optimized */
+@keyframes typing-dot {
+
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.typing-animate-dot {
+  animation: typing-dot 1.4s ease-in-out infinite;
+}
+
+/* Smooth scrolling for message containers */
+.scroll-smooth {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Prevent layout shift during loading */
+.skeleton-loading {
+  background: linear-gradient(90deg, var(--muted) 25%, var(--muted-foreground)/10 50%, var(--muted) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s infinite;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Optimized transitions */
+.transition-fast {
+  transition: all 0.15s ease-out;
+}
+
+.transition-medium {
+  transition: all 0.25s ease-out;
+}
+
+/* Reduce motion for accessibility */
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Performance optimizations for weak devices */
+@media (max-device-memory: 4gb), (max-resolution: 1dppx) {
+  /* Disable complex shadows on low-end devices */
+  .shadow-lg,
+  .shadow-xl {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+  }
+  
+  /* Simplify backdrop blur */
+  .backdrop-blur-sm,
+  .backdrop-blur-md,
+  .backdrop-blur-lg {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: rgba(0, 0, 0, 0.8) !important;
+  }
+  
+  /* Reduce animation complexity */
+  .animate-pulse {
+    animation: none !important;
+    opacity: 0.7;
+  }
+}
+
+/* GPU acceleration hints for smooth animations */
+.will-change-transform {
+  will-change: transform;
+}
+
+.gpu-accelerated {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* Touch-friendly tap targets */
+@media (pointer: coarse) {
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Optimized scrollbar for chat */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 4px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: var(--border);
+  border-radius: 2px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted-foreground);
+}
+
+/* Content visibility optimization for long lists */
+.content-visibility-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 80px;
+}
+
+/* Prevent text selection during drag */
+.no-select {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Optimized image loading */
+img.lazy-load {
+  opacity: 0;
+  transition: opacity 0.3s ease-in;
+}
+
+img.lazy-load.loaded {
+  opacity: 1;
+}
+
+/* Mobile-specific optimizations */
+@media (max-width: 640px) {
+
+  /* Larger touch targets on mobile */
+  button,
+  [role="button"],
+  a {
+    min-height: 40px;
+  }
+
+  /* Prevent zoom on input focus */
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  /* Smoother scrolling on mobile */
+  .mobile-scroll {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Safe area insets for mobile devices */
+.safe-area-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+
+.safe-area-top {
+  padding-top: max(env(safe-area-inset-top), 0.5rem);
+}
+
+/* Pulse animation for new messages */
+@keyframes pulse-subtle {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.animate-pulse-subtle {
+  animation: pulse-subtle 2s ease-in-out infinite;
+}
+
+/* Slide animations */
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slide-down {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-up {
+  animation: slide-up 0.3s ease-out forwards;
+}
+
+.animate-slide-down {
+  animation: slide-down 0.3s ease-out forwards;
+}
+
+/* Focus visible only for keyboard navigation */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.mask-linear-fade {
+  mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+}
+
+/* RTL Support */
+[dir="rtl"] .flex-row-reverse-rtl {
+  flex-direction: row-reverse;
+}
+
+[dir="rtl"] .conversation-item {
+  flex-direction: row-reverse;
+}
+
+[dir="rtl"] .text-start {
+  text-align: right;
+}
+
+[dir="rtl"] .ps-10 {
+  padding-right: 2.5rem;
+  padding-left: 0;
+}
+
+[dir="rtl"] .pe-4 {
+  padding-left: 1rem;
+  padding-right: 0;
+}
+
+[dir="rtl"] .start-3 {
+  right: 0.75rem;
+  left: auto;
+}
+
+[dir="rtl"] .end-3 {
+  left: 0.75rem;
+  right: auto;
+}
+
+/* RTL flex direction for conversation items */
+[dir="rtl"] .conversation-row {
+  flex-direction: row-reverse;
+}
+
+
+/* Premium Lightbox Styles */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Safe area padding for notched devices */
+.safe-area-top {
+  padding-top: env(safe-area-inset-top, 0);
+}
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
