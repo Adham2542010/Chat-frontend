@@ -2808,20 +2808,21 @@ const Chat = () => {
   // This is the correct way to restore scroll position without visual jump
   React.useLayoutEffect(() => {
     if (scrollRestorationRef.current) {
-      const { container, previousScrollHeight } = scrollRestorationRef.current;
+      const { container, previousScrollHeight, previousScrollTop } = scrollRestorationRef.current;
       if (container) {
         // Calculate how much content was added at the top
         const newScrollHeight = container.scrollHeight;
         const addedHeight = newScrollHeight - previousScrollHeight;
-        // Set scroll to maintain the same view - user was at top, keep them at same relative position
-        container.scrollTop = addedHeight;
+        // Restore scroll position: previous position + height of new content added above
+        // This keeps the user looking at the same messages they were viewing
+        container.scrollTop = previousScrollTop + addedHeight;
       }
       scrollRestorationRef.current = null;
       // Keep the flag true for a bit longer to prevent any scroll-to-bottom calls
       // Clear it after a short delay to allow the loading indicator to disappear
       setTimeout(() => {
         isLoadingOlderRef.current = false;
-      }, 100);
+      }, 150);
     }
   }, [messages]); // Run when messages change
 
@@ -2862,10 +2863,10 @@ const Chat = () => {
         });
 
         // Store scroll data for restoration in useLayoutEffect
-        // We only need the container and current scroll height
         scrollRestorationRef.current = {
           container,
-          previousScrollHeight: container.scrollHeight
+          previousScrollHeight: container.scrollHeight,
+          previousScrollTop: container.scrollTop
         };
 
         // Update state - useLayoutEffect will handle scroll restoration
