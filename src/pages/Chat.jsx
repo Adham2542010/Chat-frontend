@@ -2802,14 +2802,28 @@ const Chat = () => {
   }, [messages]);
 
   const loadOlderMessages = React.useCallback(async () => {
-    if (!conversation?._id || loadingOlderMessages || !hasMoreMessages) return;
+    console.log('[loadOlderMessages] Called', { 
+      conversationId: conversation?._id, 
+      loadingOlderMessages, 
+      hasMoreMessages,
+      oldestMessage: oldestMessageRef.current?.createdAt
+    });
+    
+    if (!conversation?._id || loadingOlderMessages || !hasMoreMessages) {
+      console.log('[loadOlderMessages] Early return - conditions not met');
+      return;
+    }
 
     const oldestMessage = oldestMessageRef.current;
-    if (!oldestMessage || !oldestMessage.createdAt) return;
+    if (!oldestMessage || !oldestMessage.createdAt) {
+      console.log('[loadOlderMessages] Early return - no oldest message');
+      return;
+    }
 
     // Set flag to prevent any scroll-to-bottom behavior
     isLoadingOlderRef.current = true;
     setLoadingOlderMessages(true);
+    console.log('[loadOlderMessages] Starting load...');
 
     // Store scroll position BEFORE any state changes
     const container = messagesContainerRef.current;
@@ -2826,6 +2840,11 @@ const Chat = () => {
 
       const newMessages = response.data.messages || response.data;
       const hasMore = response.data.hasMore !== undefined ? response.data.hasMore : false;
+      console.log('[loadOlderMessages] Got response', { 
+        messagesCount: newMessages?.length, 
+        hasMore,
+        response: response.data 
+      });
 
       if (Array.isArray(newMessages) && newMessages.length > 0) {
         // Prepend older messages without animation
@@ -2928,8 +2947,16 @@ const Chat = () => {
       const scrollTop = container.scrollTop;
 
       // Check if near top (within 300px) for loading older messages
-      if (scrollTop < 300 && hasMoreMessagesRef.current && !loadingOlderMessagesRef.current) {
-        loadOlderMessagesRef.current();
+      if (scrollTop < 300) {
+        console.log('[scroll] Near top', { 
+          scrollTop, 
+          hasMore: hasMoreMessagesRef.current, 
+          loading: loadingOlderMessagesRef.current 
+        });
+        if (hasMoreMessagesRef.current && !loadingOlderMessagesRef.current) {
+          console.log('[scroll] Triggering loadOlderMessages');
+          loadOlderMessagesRef.current();
+        }
       }
     };
 
