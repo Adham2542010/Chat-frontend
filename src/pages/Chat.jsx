@@ -25,6 +25,10 @@ const SongPicker = lazy(() => import('@/components/chat/SongPicker'));
 // Optimized chat components
 import ChatMessage from '@/components/chat/ChatMessage';
 import { useDebounce, useThrottle, useBatchedUpdates } from '@/hooks/useOptimizedChat';
+import VirtualizedMessageList from '@/components/chat/VirtualizedMessageList';
+
+// Feature flag for virtualization - set to true to enable
+const USE_VIRTUALIZED_MESSAGES = true;
 import api, { toAbsoluteUrl, updateMessage, archiveConversation as archiveConv, unarchiveConversation as unarchiveConv, blockUser as blockUserApi, unblockUser as unblockUserApi, getBlockedUsers as getBlockedUsersApi, getBlockRelationship as getBlockRelationshipApi, getGroups, getConversations, getArchivedDirectMessages, getArchivedGroupChats, removeGroupMember as removeGroupMemberApi, addGroupAdmin as addGroupAdminApi, removeGroupAdmin as removeGroupAdminApi, updateUserNote as updateUserNoteApi, invalidateConversationsCache } from '@/services/api';
 import FileUpload from '@/components/chat/FileUpload';
 import MessageAttachment from '@/components/chat/MessageAttachment';
@@ -249,6 +253,7 @@ const Chat = () => {
   const messagesEndRef = React.useRef(null);
   const messagesContainerRef = React.useRef(null);
   const messagesTopRef = React.useRef(null);
+  const virtualizedListRef = React.useRef(null);
   const abortControllerRef = React.useRef(null);
   const [isAtBottom, setIsAtBottom] = useState(true);
   const [hasNewMessageIndicator, setHasNewMessageIndicator] = useState(false);
@@ -4159,6 +4164,43 @@ const Chat = () => {
                       {t('chat.noMessagesStart')}
                     </p>
                   </div>
+                ) : USE_VIRTUALIZED_MESSAGES ? (
+                  /* Virtualized message list for better performance */
+                  <VirtualizedMessageList
+                    ref={virtualizedListRef}
+                    messages={messages}
+                    currentUserId={user?.id || user?._id}
+                    isRTL={i18n.language === 'ar'}
+                    focusedMessageId={focusedMessageId}
+                    setFocusedMessageId={setFocusedMessageId}
+                    editingMessageId={editingMessageId}
+                    setEditingMessageId={setEditingMessageId}
+                    editingContent={editingContent}
+                    setEditingContent={setEditingContent}
+                    copiedMessageId={copiedMessageId}
+                    draggingMessage={draggingMessage}
+                    dragOffset={dragOffset}
+                    dragThreshold={dragThreshold}
+                    handleDragStart={handleDragStart}
+                    handleCopyMessage={handleCopyMessage}
+                    setReplyingTo={setReplyingTo}
+                    saveEditMessage={saveEditMessage}
+                    confirmDelete={confirmDelete}
+                    deleteMessage={deleteMessage}
+                    setIsImagePreviewOpen={setIsImagePreviewOpen}
+                    getMessageStatus={getMessageStatus}
+                    selectedUser={selectedUser}
+                    selectedGroup={selectedGroup}
+                    socket={socket}
+                    isConnected={isConnected}
+                    setMessages={setMessages}
+                    temporaryMessagesRef={temporaryMessagesRef}
+                    conversation={conversation}
+                    typingUsers={typingUsers}
+                    hasMoreMessages={hasMoreMessages}
+                    loadingOlderMessages={loadingOlderMessages}
+                    onLoadMore={loadOlderMessages}
+                  />
                 ) : (
                   <div className="space-y-0.5">
                     {/* Top loader for older messages */}
