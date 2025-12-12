@@ -27,8 +27,8 @@ import ChatMessage from '@/components/chat/ChatMessage';
 import { useDebounce, useThrottle, useBatchedUpdates } from '@/hooks/useOptimizedChat';
 import VirtualizedMessageList from '@/components/chat/VirtualizedMessageList';
 
-// Feature flag for virtualization - set to true to enable
-const USE_VIRTUALIZED_MESSAGES = true;
+// Feature flag for virtualization - set to false until fully tested
+const USE_VIRTUALIZED_MESSAGES = false;
 import api, { toAbsoluteUrl, updateMessage, archiveConversation as archiveConv, unarchiveConversation as unarchiveConv, blockUser as blockUserApi, unblockUser as unblockUserApi, getBlockedUsers as getBlockedUsersApi, getBlockRelationship as getBlockRelationshipApi, getGroups, getConversations, getArchivedDirectMessages, getArchivedGroupChats, removeGroupMember as removeGroupMemberApi, addGroupAdmin as addGroupAdminApi, removeGroupAdmin as removeGroupAdminApi, updateUserNote as updateUserNoteApi, invalidateConversationsCache } from '@/services/api';
 import FileUpload from '@/components/chat/FileUpload';
 import MessageAttachment from '@/components/chat/MessageAttachment';
