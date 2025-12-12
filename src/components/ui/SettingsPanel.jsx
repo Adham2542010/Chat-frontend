@@ -122,7 +122,7 @@ const PasswordResetForm = ({ form, errors, submitting, handleChange, onSubmitRes
   </form>
 );
 
-const SettingsPanel = ({ open, onClose, currentTheme, onThemeChange, user, onLogout }) => {
+const SettingsPanel = ({ open, onClose, currentTheme, onThemeChange, user, onLogout, onUnblockUser }) => {
   const { t, i18n } = useTranslation();
   const isRTL = i18n.language === 'ar';
   const [tab, setTab] = useState('account');
@@ -170,8 +170,12 @@ const SettingsPanel = ({ open, onClose, currentTheme, onThemeChange, user, onLog
   const handleUnblock = async (userId) => {
     setUnblockingIds(prev => new Set([...prev, userId]));
     try {
-      await unblockUser(userId);
+      const res = await unblockUser(userId);
       setBlockedUsers(prev => prev.filter(u => u._id !== userId));
+      // Notify parent component to update its blocked users state
+      if (onUnblockUser) {
+        onUnblockUser(res.blockedUsers || []);
+      }
     } catch (error) {
       console.error('Error unblocking user:', error);
     } finally {

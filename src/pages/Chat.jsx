@@ -3886,6 +3886,9 @@ const Chat = () => {
         onLogout={() => {
           logout();
         }}
+        onUnblockUser={(updatedBlockedUsers) => {
+          setBlockedUsers(updatedBlockedUsers);
+        }}
       />
 
       {/* Decoration Picker Modal */}
