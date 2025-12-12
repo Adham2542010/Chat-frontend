@@ -605,7 +605,7 @@ const VirtualizedMessageList = forwardRef(({
   ), [setRowHeight]);
 
   return (
-    <div className="flex-1 relative">
+    <div className="h-full w-full relative">
       {/* Loading older messages indicator */}
       {loadingOlderMessages && (
         <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10">
@@ -617,22 +617,34 @@ const VirtualizedMessageList = forwardRef(({
       )}
 
       <AutoSizer>
-        {({ height, width }) => (
-          <List
-            ref={listRef}
-            height={height}
-            width={width}
-            itemCount={items.length}
-            itemSize={getRowHeight}
-            estimatedItemSize={ESTIMATED_ROW_HEIGHT}
-            itemData={itemData}
-            onScroll={handleScroll}
-            overscanCount={OVERSCAN_COUNT}
-            className="scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent"
-          >
-            {Row}
-          </List>
-        )}
+        {({ height, width }) => {
+          // Debug: log dimensions
+          if (process.env.NODE_ENV === 'development' && (height === 0 || width === 0)) {
+            console.warn('VirtualizedMessageList: AutoSizer returned zero dimensions', { height, width });
+          }
+          
+          // Don't render list if dimensions are invalid
+          if (height === 0 || width === 0) {
+            return null;
+          }
+          
+          return (
+            <List
+              ref={listRef}
+              height={height}
+              width={width}
+              itemCount={items.length}
+              itemSize={getRowHeight}
+              estimatedItemSize={ESTIMATED_ROW_HEIGHT}
+              itemData={itemData}
+              onScroll={handleScroll}
+              overscanCount={OVERSCAN_COUNT}
+              className="scrollbar-thin scrollbar-thumb-muted scrollbar-track-transparent"
+            >
+              {Row}
+            </List>
+          );
+        }}
       </AutoSizer>
 
       {/* Typing indicator */}

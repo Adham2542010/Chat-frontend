@@ -4130,10 +4130,10 @@ const Chat = () => {
             <div className="relative flex-1">
               <div 
                 ref={messagesContainerRef} 
-                className="absolute inset-0 p-2 sm:p-4 px-2 sm:px-4 overflow-y-auto bg-background gradient-bg"
+                className={`absolute inset-0 bg-background gradient-bg ${USE_VIRTUALIZED_MESSAGES && conversation && !loading && messages.length > 0 ? '' : 'p-2 sm:p-4 px-2 sm:px-4 overflow-y-auto'}`}
                 onClick={() => setFocusedMessageId(null)}
                 style={{ 
-                  contain: 'strict',
+                  contain: USE_VIRTUALIZED_MESSAGES && conversation && !loading && messages.length > 0 ? undefined : 'strict',
                   overscrollBehavior: 'contain'
                 }}
               >
@@ -4166,41 +4166,43 @@ const Chat = () => {
                   </div>
                 ) : USE_VIRTUALIZED_MESSAGES ? (
                   /* Virtualized message list for better performance */
-                  <VirtualizedMessageList
-                    ref={virtualizedListRef}
-                    messages={messages}
-                    currentUserId={user?.id || user?._id}
-                    isRTL={i18n.language === 'ar'}
-                    focusedMessageId={focusedMessageId}
-                    setFocusedMessageId={setFocusedMessageId}
-                    editingMessageId={editingMessageId}
-                    setEditingMessageId={setEditingMessageId}
-                    editingContent={editingContent}
-                    setEditingContent={setEditingContent}
-                    copiedMessageId={copiedMessageId}
-                    draggingMessage={draggingMessage}
-                    dragOffset={dragOffset}
-                    dragThreshold={dragThreshold}
-                    handleDragStart={handleDragStart}
-                    handleCopyMessage={handleCopyMessage}
-                    setReplyingTo={setReplyingTo}
-                    saveEditMessage={saveEditMessage}
-                    confirmDelete={confirmDelete}
-                    deleteMessage={deleteMessage}
-                    setIsImagePreviewOpen={setIsImagePreviewOpen}
-                    getMessageStatus={getMessageStatus}
-                    selectedUser={selectedUser}
-                    selectedGroup={selectedGroup}
-                    socket={socket}
-                    isConnected={isConnected}
-                    setMessages={setMessages}
-                    temporaryMessagesRef={temporaryMessagesRef}
-                    conversation={conversation}
-                    typingUsers={typingUsers}
-                    hasMoreMessages={hasMoreMessages}
-                    loadingOlderMessages={loadingOlderMessages}
-                    onLoadMore={loadOlderMessages}
-                  />
+                  <div className="absolute inset-0">
+                    <VirtualizedMessageList
+                      ref={virtualizedListRef}
+                      messages={messages}
+                      currentUserId={user?.id || user?._id}
+                      isRTL={i18n.language === 'ar'}
+                      focusedMessageId={focusedMessageId}
+                      setFocusedMessageId={setFocusedMessageId}
+                      editingMessageId={editingMessageId}
+                      setEditingMessageId={setEditingMessageId}
+                      editingContent={editingContent}
+                      setEditingContent={setEditingContent}
+                      copiedMessageId={copiedMessageId}
+                      draggingMessage={draggingMessage}
+                      dragOffset={dragOffset}
+                      dragThreshold={dragThreshold}
+                      handleDragStart={handleDragStart}
+                      handleCopyMessage={handleCopyMessage}
+                      setReplyingTo={setReplyingTo}
+                      saveEditMessage={saveEditMessage}
+                      confirmDelete={confirmDelete}
+                      deleteMessage={deleteMessage}
+                      setIsImagePreviewOpen={setIsImagePreviewOpen}
+                      getMessageStatus={getMessageStatus}
+                      selectedUser={selectedUser}
+                      selectedGroup={selectedGroup}
+                      socket={socket}
+                      isConnected={isConnected}
+                      setMessages={setMessages}
+                      temporaryMessagesRef={temporaryMessagesRef}
+                      conversation={conversation}
+                      typingUsers={typingUsers}
+                      hasMoreMessages={hasMoreMessages}
+                      loadingOlderMessages={loadingOlderMessages}
+                      onLoadMore={loadOlderMessages}
+                    />
+                  </div>
                 ) : (
                   <div className="space-y-0.5">
                     {/* Top loader for older messages */}
