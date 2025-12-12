@@ -2788,7 +2788,6 @@ const Chat = () => {
 
   // Load older messages - simple button-based approach
   const oldestMessageRef = React.useRef(null);
-  const isLoadingOlderRef = React.useRef(false);
   
   // Update oldest message ref when messages change
   React.useEffect(() => {
@@ -2797,21 +2796,13 @@ const Chat = () => {
     }
   }, [messages]);
 
-  // Load more function - triggered by button click, maintains scroll position
+  // Load more function - triggered by button click
   const loadOlderMessages = React.useCallback(async () => {
     if (!conversation?._id || loadingOlderMessages || !hasMoreMessages) return;
 
     const oldestMessage = oldestMessageRef.current;
     if (!oldestMessage || !oldestMessage.createdAt) return;
 
-    const container = messagesContainerRef.current;
-    if (!container) return;
-
-    // Save scroll height BEFORE loading
-    const scrollHeightBefore = container.scrollHeight;
-    const scrollTopBefore = container.scrollTop;
-
-    isLoadingOlderRef.current = true;
     setLoadingOlderMessages(true);
 
     try {
@@ -2832,32 +2823,15 @@ const Chat = () => {
 
         setHasMoreMessages(hasMore);
         setMessages(prev => [...olderMessages, ...prev]);
-
-        // Restore scroll position after DOM update
-        // Wait for React to render, then restore scroll
-        requestAnimationFrame(() => {
-          // Double RAF to ensure paint is complete
-          requestAnimationFrame(() => {
-            const scrollHeightAfter = container.scrollHeight;
-            const addedHeight = scrollHeightAfter - scrollHeightBefore;
-            // Keep user at same visual position by scrolling down by added height
-            container.scrollTop = scrollTopBefore + addedHeight;
-            
-            setLoadingOlderMessages(false);
-            isLoadingOlderRef.current = false;
-          });
-        });
       } else {
         setHasMoreMessages(false);
-        setLoadingOlderMessages(false);
-        isLoadingOlderRef.current = false;
       }
     } catch (error) {
       if (process.env.NODE_ENV === 'development') {
         console.error('Error loading older messages:', error);
       }
+    } finally {
       setLoadingOlderMessages(false);
-      isLoadingOlderRef.current = false;
     }
   }, [conversation?._id, loadingOlderMessages, hasMoreMessages]);
 
