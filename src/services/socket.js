@@ -1,16 +1,7 @@
 import { io } from 'socket.io-client';
-import { Capacitor } from '@capacitor/core';
 
 // Prefer explicit origin, otherwise derive origin from API base
-let apiBase = import.meta.env.VITE_API_BASE;
-
-// Fix for Android Emulator: localhost -> 10.0.2.2
-if (Capacitor.getPlatform() === 'android' && apiBase && (apiBase.includes('localhost') || apiBase.includes('127.0.0.1'))) {
-  apiBase = apiBase.replace(/localhost|127\.0\.0\.1/g, '10.0.2.2');
-  console.log('🔧 Android Emulator (Socket) detected: Switched API to', apiBase);
-}
-
-const API_BASE = apiBase;
+const API_BASE = import.meta.env.VITE_API_BASE;
 
 let apiOrigin = import.meta.env.VITE_API_ORIGIN;
 
@@ -26,11 +17,6 @@ if (!apiOrigin) {
   } catch {
     apiOrigin = '';
   }
-} else {
-   // Apply same fix to Origin if it was explicitly set to localhost for Android
-   if (Capacitor.getPlatform() === 'android' && (apiOrigin.includes('localhost') || apiOrigin.includes('127.0.0.1'))) {
-      apiOrigin = apiOrigin.replace(/localhost|127\.0\.0\.1/g, '10.0.2.2');
-   }
 }
 
 const API_ORIGIN = apiOrigin;
@@ -41,10 +27,6 @@ const SOCKET_HTTP_URL = API_ORIGIN || (() => {
     const u = new URL(API_BASE);
     return `${u.protocol}//${u.host}`;
   } catch {
-    // Fallback; in practice .env.android or .env.device must be set
-    if (Capacitor.getPlatform() === 'android') {
-        return 'http://10.0.2.2:5000';
-    }
     return 'http://localhost:5000';
   }
 })();

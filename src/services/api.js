@@ -1,16 +1,7 @@
 import axios from 'axios';
-import { Capacitor } from '@capacitor/core';
 
 // Get base URL from env or default
-let apiBase = import.meta.env.VITE_API_BASE || 'http://localhost:5000/api';
-
-// Fix for Android Emulator: localhost -> 10.0.2.2
-if (Capacitor.getPlatform() === 'android' && (apiBase.includes('localhost') || apiBase.includes('127.0.0.1'))) {
-  apiBase = apiBase.replace(/localhost|127\.0\.0\.1/g, '10.0.2.2');
-  console.log('🔧 Android Emulator detected: Switched API to', apiBase);
-}
-
-const API_BASE_URL = apiBase;
+const API_BASE_URL = import.meta.env.VITE_API_BASE || 'http://localhost:5000/api';
 
 // Derive origin from API_BASE_URL unless explicitly provided
 let apiOrigin = import.meta.env.VITE_API_ORIGIN;
@@ -25,11 +16,6 @@ if (!apiOrigin) {
     // Fallback: strip trailing /api
     apiOrigin = API_BASE_URL.replace(/\/api$/, '');
   }
-} else {
-   // Apply same fix to Origin if it was explicitly set to localhost for Android
-   if (Capacitor.getPlatform() === 'android' && (apiOrigin.includes('localhost') || apiOrigin.includes('127.0.0.1'))) {
-      apiOrigin = apiOrigin.replace(/localhost|127\.0\.0\.1/g, '10.0.2.2');
-   }
 }
 
 const API_ORIGIN = apiOrigin;
