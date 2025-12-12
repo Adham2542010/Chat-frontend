@@ -998,6 +998,8 @@ const Chat = () => {
   // Scroll to bottom when switching conversation
   useEffect(() => {
     const id = setTimeout(() => {
+      // Don't scroll to bottom if we're loading older messages
+      if (isLoadingOlderRef.current) return;
       if (messagesEndRef.current) {
         messagesEndRef.current.scrollIntoView({ behavior: 'auto', block: 'end' });
       }
@@ -2789,6 +2791,8 @@ const Chat = () => {
   // Load older messages when scrolling to top
   // Ref to store oldest message for pagination (avoids dependency on messages array)
   const oldestMessageRef = React.useRef(null);
+  // Flag to prevent scroll-to-bottom while loading older messages
+  const isLoadingOlderRef = React.useRef(false);
   
   // Update oldest message ref when messages change
   React.useEffect(() => {
@@ -2803,11 +2807,18 @@ const Chat = () => {
     const oldestMessage = oldestMessageRef.current;
     if (!oldestMessage || !oldestMessage.createdAt) return;
 
+    // Set flag to prevent any scroll-to-bottom behavior
+    isLoadingOlderRef.current = true;
     setLoadingOlderMessages(true);
 
     // Store scroll position BEFORE any state changes
     const container = messagesContainerRef.current;
     const previousScrollHeight = container?.scrollHeight || 0;
+    // Also store the first visible message element for more reliable restoration
+    const firstMessageEl = container?.querySelector('[data-message-id]');
+    const firstMessageId = firstMessageEl?.getAttribute('data-message-id');
+    const firstMessageOffsetTop = firstMessageEl?.offsetTop || 0;
+    const scrollTopBefore = container?.scrollTop || 0;
 
     try {
       const beforeDate = new Date(oldestMessage.createdAt).toISOString();
@@ -2831,23 +2842,57 @@ const Chat = () => {
         setMessages(prev => [...olderMessages, ...prev]);
         setHasMoreMessages(hasMore);
 
-        // Restore scroll position after React renders - use requestAnimationFrame for better timing
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            if (container) {
-              const newScrollHeight = container.scrollHeight;
-              const scrollDifference = newScrollHeight - previousScrollHeight;
-              container.scrollTop = scrollDifference;
+        // Use MutationObserver to detect when DOM has actually updated
+        const restoreScroll = () => {
+          if (!container) return;
+          
+          // Method 1: Try to find the first message that was visible before and restore relative position
+          if (firstMessageId) {
+            const targetEl = container.querySelector(`[data-message-id="${firstMessageId}"]`);
+            if (targetEl) {
+              const newOffsetTop = targetEl.offsetTop;
+              const offsetDiff = newOffsetTop - firstMessageOffsetTop;
+              container.scrollTop = scrollTopBefore + offsetDiff;
+              return;
             }
+          }
+          
+          // Method 2: Fallback to scroll height difference
+          const newScrollHeight = container.scrollHeight;
+          const scrollDifference = newScrollHeight - previousScrollHeight;
+          container.scrollTop = scrollDifference;
+        };
+
+        // Wait for DOM to update using MutationObserver
+        const observer = new MutationObserver(() => {
+          observer.disconnect();
+          // Give React one more frame to finish
+          requestAnimationFrame(() => {
+            restoreScroll();
+            // Clear the loading flag after scroll is restored
+            setTimeout(() => {
+              isLoadingOlderRef.current = false;
+            }, 50);
           });
         });
+
+        observer.observe(container, { childList: true, subtree: true });
+
+        // Fallback timeout in case MutationObserver doesn't fire
+        setTimeout(() => {
+          observer.disconnect();
+          restoreScroll();
+          isLoadingOlderRef.current = false;
+        }, 300);
       } else {
         setHasMoreMessages(false);
+        isLoadingOlderRef.current = false;
       }
     } catch (error) {
       if (process.env.NODE_ENV === 'development') {
         console.error('Error loading older messages:', error);
       }
+      isLoadingOlderRef.current = false;
     } finally {
       setLoadingOlderMessages(false);
     }
@@ -2921,6 +2966,8 @@ const Chat = () => {
 
   // Helper to force scroll to the very bottom
   const scrollToBottom = (behavior = 'smooth') => {
+    // Don't scroll to bottom if we're loading older messages
+    if (isLoadingOlderRef.current) return;
     try {
       const el = messagesContainerRef.current;
       // First attempt: scroll the anchor into view
@@ -4265,6 +4312,7 @@ const Chat = () => {
                       return (
                         <div
                           key={`message-${message._id}-${index}`}
+                          data-message-id={messageId}
                           className={`flex ${messageIsOwned ? 'justify-end' : 'justify-start'} group content-visibility-auto items-end gap-2 ${!messageIsOwned && isLastInGroup ? 'pb-3' : ''} overflow-visible`}
                         >
                           {/* Avatar placeholder for alignment when not showing avatar */}
