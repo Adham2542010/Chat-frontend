@@ -2838,11 +2838,12 @@ const Chat = () => {
           }
         });
 
-        // Batch state updates
+        // Batch state updates - use functional update to ensure we get latest state
         setMessages(prev => [...olderMessages, ...prev]);
         setHasMoreMessages(hasMore);
 
-        // Use MutationObserver to detect when DOM has actually updated
+        // Restore scroll position after React renders
+        // Use multiple strategies for reliability
         const restoreScroll = () => {
           if (!container) return;
           
@@ -2863,27 +2864,19 @@ const Chat = () => {
           container.scrollTop = scrollDifference;
         };
 
-        // Wait for DOM to update using MutationObserver
-        const observer = new MutationObserver(() => {
-          observer.disconnect();
-          // Give React one more frame to finish
+        // Use a combination of RAF and setTimeout for reliable timing
+        // First RAF waits for React to schedule the update
+        requestAnimationFrame(() => {
+          // Second RAF waits for the actual DOM paint
           requestAnimationFrame(() => {
-            restoreScroll();
-            // Clear the loading flag after scroll is restored
+            // Small timeout to ensure layout is complete
             setTimeout(() => {
+              restoreScroll();
+              // Clear the loading flag after scroll is restored
               isLoadingOlderRef.current = false;
-            }, 50);
+            }, 10);
           });
         });
-
-        observer.observe(container, { childList: true, subtree: true });
-
-        // Fallback timeout in case MutationObserver doesn't fire
-        setTimeout(() => {
-          observer.disconnect();
-          restoreScroll();
-          isLoadingOlderRef.current = false;
-        }, 300);
       } else {
         setHasMoreMessages(false);
         isLoadingOlderRef.current = false;
@@ -2901,6 +2894,7 @@ const Chat = () => {
   // Refs to avoid stale closures in scroll handler
   const hasMoreMessagesRef = React.useRef(hasMoreMessages);
   const loadingOlderMessagesRef = React.useRef(loadingOlderMessages);
+  const loadOlderMessagesRef = React.useRef(loadOlderMessages);
   
   React.useEffect(() => {
     hasMoreMessagesRef.current = hasMoreMessages;
@@ -2909,46 +2903,41 @@ const Chat = () => {
   React.useEffect(() => {
     loadingOlderMessagesRef.current = loadingOlderMessages;
   }, [loadingOlderMessages]);
+  
+  React.useEffect(() => {
+    loadOlderMessagesRef.current = loadOlderMessages;
+  }, [loadOlderMessages]);
 
-  // Handle scroll detection for infinite scroll - optimized with RAF
+  // Handle scroll detection for infinite scroll - combined with main scroll handler
+  // This effect adds the "load older messages" check to the existing scroll handling
   useEffect(() => {
     const container = messagesContainerRef.current;
-    if (!container || isInitialLoad) return;
+    if (!container) return;
 
-    let rafId = null;
-    let lastCheck = 0;
-    const throttleMs = 150; // Throttle to ~6 checks per second
+    let lastLoadCheck = 0;
+    const loadThrottleMs = 200; // Throttle load checks
 
-    const handleScroll = () => {
+    const handleScrollForLoad = () => {
+      // Don't check during initial load
+      if (isInitialLoad) return;
+      
       const now = Date.now();
-      if (now - lastCheck < throttleMs) return;
-      if (rafId) return;
+      if (now - lastLoadCheck < loadThrottleMs) return;
+      lastLoadCheck = now;
 
-      rafId = requestAnimationFrame(() => {
-        lastCheck = Date.now();
-        const scrollTop = container.scrollTop;
-        const scrollHeight = container.scrollHeight;
-        const clientHeight = container.clientHeight;
+      const scrollTop = container.scrollTop;
 
-        // Check if near top (within 300px) for loading older messages
-        if (scrollTop < 300 && hasMoreMessagesRef.current && !loadingOlderMessagesRef.current) {
-          loadOlderMessages();
-        }
-
-        // Update isAtBottom state
-        const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
-        setIsAtBottom(isNearBottom);
-
-        rafId = null;
-      });
+      // Check if near top (within 300px) for loading older messages
+      if (scrollTop < 300 && hasMoreMessagesRef.current && !loadingOlderMessagesRef.current) {
+        loadOlderMessagesRef.current();
+      }
     };
 
-    container.addEventListener('scroll', handleScroll, { passive: true });
+    container.addEventListener('scroll', handleScrollForLoad, { passive: true });
     return () => {
-      container.removeEventListener('scroll', handleScroll);
-      if (rafId) cancelAnimationFrame(rafId);
+      container.removeEventListener('scroll', handleScrollForLoad);
     };
-  }, [isInitialLoad, loadOlderMessages]);
+  }, [isInitialLoad]); // Only depend on isInitialLoad, use refs for everything else
 
   const handleSubmit = (e) => {
     e.preventDefault();
