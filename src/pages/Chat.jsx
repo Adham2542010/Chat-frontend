@@ -2801,6 +2801,24 @@ const Chat = () => {
     }
   }, [messages]);
 
+  // Store scroll restoration data for useLayoutEffect
+  const scrollRestorationRef = React.useRef(null);
+
+  // useLayoutEffect runs synchronously after DOM mutations but before paint
+  // This is the correct way to restore scroll position without visual jump
+  React.useLayoutEffect(() => {
+    if (scrollRestorationRef.current) {
+      const { container, previousScrollHeight, scrollTopBefore } = scrollRestorationRef.current;
+      if (container) {
+        const newScrollHeight = container.scrollHeight;
+        const scrollDifference = newScrollHeight - previousScrollHeight;
+        container.scrollTop = scrollTopBefore + scrollDifference;
+      }
+      scrollRestorationRef.current = null;
+      isLoadingOlderRef.current = false;
+    }
+  }, [messages]); // Run when messages change
+
   const loadOlderMessages = React.useCallback(async () => {
     if (!conversation?._id || loadingOlderMessages || !hasMoreMessages) return;
 
@@ -2818,9 +2836,6 @@ const Chat = () => {
       setLoadingOlderMessages(false);
       return;
     }
-    
-    const previousScrollHeight = container.scrollHeight;
-    const scrollTopBefore = container.scrollTop;
 
     try {
       const beforeDate = new Date(oldestMessage.createdAt).toISOString();
@@ -2840,23 +2855,16 @@ const Chat = () => {
           }
         });
 
-        // Update hasMore BEFORE setting messages to prevent re-trigger
-        setHasMoreMessages(hasMore);
-        
-        // Use flushSync to ensure immediate DOM update for scroll restoration
-        // This prevents the "lag" by making the update synchronous
-        const { flushSync } = await import('react-dom');
-        flushSync(() => {
-          setMessages(prev => [...olderMessages, ...prev]);
-        });
+        // Store scroll data for restoration in useLayoutEffect
+        scrollRestorationRef.current = {
+          container,
+          previousScrollHeight: container.scrollHeight,
+          scrollTopBefore: container.scrollTop
+        };
 
-        // Restore scroll position immediately after synchronous update
-        const newScrollHeight = container.scrollHeight;
-        const scrollDifference = newScrollHeight - previousScrollHeight;
-        container.scrollTop = scrollTopBefore + scrollDifference;
-        
-        // Clear the loading flag
-        isLoadingOlderRef.current = false;
+        // Update state - useLayoutEffect will handle scroll restoration
+        setHasMoreMessages(hasMore);
+        setMessages(prev => [...olderMessages, ...prev]);
       } else {
         setHasMoreMessages(false);
         isLoadingOlderRef.current = false;
