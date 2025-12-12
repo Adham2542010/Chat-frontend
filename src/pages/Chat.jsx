@@ -4174,7 +4174,9 @@ const Chat = () => {
                 onClick={() => setFocusedMessageId(null)}
                 style={{ 
                   contain: 'strict',
-                  overscrollBehavior: 'contain'
+                  overscrollBehavior: 'contain',
+                  overflowAnchor: 'none',
+                  scrollBehavior: 'auto'
                 }}
               >
                 {!conversation ? (
