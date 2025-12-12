@@ -2797,12 +2797,19 @@ const Chat = () => {
     }
   }, [messages]);
 
-  // Simple load more function - triggered by button click
+  // Load more function - triggered by button click, maintains scroll position
   const loadOlderMessages = React.useCallback(async () => {
     if (!conversation?._id || loadingOlderMessages || !hasMoreMessages) return;
 
     const oldestMessage = oldestMessageRef.current;
     if (!oldestMessage || !oldestMessage.createdAt) return;
+
+    const container = messagesContainerRef.current;
+    if (!container) return;
+
+    // Save scroll height BEFORE loading
+    const scrollHeightBefore = container.scrollHeight;
+    const scrollTopBefore = container.scrollTop;
 
     isLoadingOlderRef.current = true;
     setLoadingOlderMessages(true);
@@ -2825,14 +2832,27 @@ const Chat = () => {
 
         setHasMoreMessages(hasMore);
         setMessages(prev => [...olderMessages, ...prev]);
+
+        // Restore scroll position after DOM update
+        // Use setTimeout to let React render the new messages first
+        setTimeout(() => {
+          const scrollHeightAfter = container.scrollHeight;
+          const addedHeight = scrollHeightAfter - scrollHeightBefore;
+          // Keep user at same visual position
+          container.scrollTop = scrollTopBefore + addedHeight;
+          
+          setLoadingOlderMessages(false);
+          isLoadingOlderRef.current = false;
+        }, 0);
       } else {
         setHasMoreMessages(false);
+        setLoadingOlderMessages(false);
+        isLoadingOlderRef.current = false;
       }
     } catch (error) {
       if (process.env.NODE_ENV === 'development') {
         console.error('Error loading older messages:', error);
       }
-    } finally {
       setLoadingOlderMessages(false);
       isLoadingOlderRef.current = false;
     }
