@@ -2834,16 +2834,19 @@ const Chat = () => {
         setMessages(prev => [...olderMessages, ...prev]);
 
         // Restore scroll position after DOM update
-        // Use setTimeout to let React render the new messages first
-        setTimeout(() => {
-          const scrollHeightAfter = container.scrollHeight;
-          const addedHeight = scrollHeightAfter - scrollHeightBefore;
-          // Keep user at same visual position
-          container.scrollTop = scrollTopBefore + addedHeight;
-          
-          setLoadingOlderMessages(false);
-          isLoadingOlderRef.current = false;
-        }, 0);
+        // Wait for React to render, then restore scroll
+        requestAnimationFrame(() => {
+          // Double RAF to ensure paint is complete
+          requestAnimationFrame(() => {
+            const scrollHeightAfter = container.scrollHeight;
+            const addedHeight = scrollHeightAfter - scrollHeightBefore;
+            // Keep user at same visual position by scrolling down by added height
+            container.scrollTop = scrollTopBefore + addedHeight;
+            
+            setLoadingOlderMessages(false);
+            isLoadingOlderRef.current = false;
+          });
+        });
       } else {
         setHasMoreMessages(false);
         setLoadingOlderMessages(false);
