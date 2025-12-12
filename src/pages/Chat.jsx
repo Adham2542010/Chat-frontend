@@ -2817,7 +2817,11 @@ const Chat = () => {
         container.scrollTop = addedHeight;
       }
       scrollRestorationRef.current = null;
-      isLoadingOlderRef.current = false;
+      // Keep the flag true for a bit longer to prevent any scroll-to-bottom calls
+      // Clear it after a short delay to allow the loading indicator to disappear
+      setTimeout(() => {
+        isLoadingOlderRef.current = false;
+      }, 100);
     }
   }, [messages]); // Run when messages change
 
@@ -2960,8 +2964,9 @@ const Chat = () => {
       setHasNewMessageIndicator(false);
 
       // Robust retries to guarantee absolute bottom even after async layout (images, fonts)
+      // BUT always check if we're loading older messages first
       const ensureAbsoluteBottom = () => {
-        if (!el) return;
+        if (!el || isLoadingOlderRef.current) return;
         el.scrollTop = el.scrollHeight;
       };
       // Next frame
