@@ -2810,19 +2810,30 @@ const Chat = () => {
     if (scrollRestorationRef.current) {
       const { container, previousScrollHeight, previousScrollTop } = scrollRestorationRef.current;
       if (container) {
-        // Calculate how much content was added at the top
         const newScrollHeight = container.scrollHeight;
         const addedHeight = newScrollHeight - previousScrollHeight;
-        // Restore scroll position: previous position + height of new content added above
-        // This keeps the user looking at the same messages they were viewing
-        container.scrollTop = previousScrollTop + addedHeight;
+        
+        // IMPORTANT: When older messages are prepended at the TOP:
+        // - New content appears ABOVE the current view
+        // - To keep viewing the same content, we need to scroll DOWN by the added height
+        // - Formula: newScrollTop = previousScrollTop + addedHeight
+        //
+        // Example: User was at scrollTop=50, viewing message A
+        // After prepending 600px of older messages, message A is now at position 650
+        // So we set scrollTop = 50 + 600 = 650 to keep viewing message A
+        
+        const newScrollTop = previousScrollTop + addedHeight;
+        
+        // DEBUG: Log to verify calculation
+        console.log('[ScrollRestore]', { previousScrollTop, previousScrollHeight, newScrollHeight, addedHeight, newScrollTop });
+        
+        container.scrollTop = newScrollTop;
       }
       scrollRestorationRef.current = null;
-      // Keep the flag true for a bit longer to prevent any scroll-to-bottom calls
-      // Clear it after a short delay to allow the loading indicator to disappear
+      // Keep the flag true longer to prevent any scroll-to-bottom calls
       setTimeout(() => {
         isLoadingOlderRef.current = false;
-      }, 150);
+      }, 200);
     }
   }, [messages]); // Run when messages change
 
