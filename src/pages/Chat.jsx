@@ -2801,59 +2801,22 @@ const Chat = () => {
     }
   }, [messages]);
 
-  // Store scroll restoration data for useLayoutEffect
-  const scrollRestorationRef = React.useRef(null);
-
-  // useLayoutEffect runs synchronously after DOM mutations but before paint
-  // This is the correct way to restore scroll position without visual jump
-  React.useLayoutEffect(() => {
-    if (scrollRestorationRef.current) {
-      const { container, previousScrollHeight, previousScrollTop } = scrollRestorationRef.current;
-      if (container) {
-        const newScrollHeight = container.scrollHeight;
-        const addedHeight = newScrollHeight - previousScrollHeight;
-        
-        // IMPORTANT: When older messages are prepended at the TOP:
-        // - New content appears ABOVE the current view
-        // - To keep viewing the same content, we need to scroll DOWN by the added height
-        // - Formula: newScrollTop = previousScrollTop + addedHeight
-        //
-        // Example: User was at scrollTop=50, viewing message A
-        // After prepending 600px of older messages, message A is now at position 650
-        // So we set scrollTop = 50 + 600 = 650 to keep viewing message A
-        
-        const newScrollTop = previousScrollTop + addedHeight;
-        
-        // DEBUG: Log to verify calculation
-        console.log('[ScrollRestore]', { previousScrollTop, previousScrollHeight, newScrollHeight, addedHeight, newScrollTop });
-        
-        container.scrollTop = newScrollTop;
-      }
-      scrollRestorationRef.current = null;
-      // Keep the flag true longer to prevent any scroll-to-bottom calls
-      setTimeout(() => {
-        isLoadingOlderRef.current = false;
-      }, 200);
-    }
-  }, [messages]); // Run when messages change
-
   const loadOlderMessages = React.useCallback(async () => {
     if (!conversation?._id || loadingOlderMessages || !hasMoreMessages) return;
 
     const oldestMessage = oldestMessageRef.current;
     if (!oldestMessage || !oldestMessage.createdAt) return;
 
+    const container = messagesContainerRef.current;
+    if (!container) return;
+
     // Set flag to prevent any scroll-to-bottom behavior
     isLoadingOlderRef.current = true;
     setLoadingOlderMessages(true);
 
-    // Store scroll position BEFORE any state changes
-    const container = messagesContainerRef.current;
-    if (!container) {
-      isLoadingOlderRef.current = false;
-      setLoadingOlderMessages(false);
-      return;
-    }
+    // Save current scroll position
+    const scrollTopBefore = container.scrollTop;
+    const scrollHeightBefore = container.scrollHeight;
 
     try {
       const beforeDate = new Date(oldestMessage.createdAt).toISOString();
@@ -2873,16 +2836,22 @@ const Chat = () => {
           }
         });
 
-        // Store scroll data for restoration in useLayoutEffect
-        scrollRestorationRef.current = {
-          container,
-          previousScrollHeight: container.scrollHeight,
-          previousScrollTop: container.scrollTop
-        };
-
-        // Update state - useLayoutEffect will handle scroll restoration
         setHasMoreMessages(hasMore);
         setMessages(prev => [...olderMessages, ...prev]);
+
+        // Restore scroll position after DOM updates
+        // Use requestAnimationFrame to wait for React to render
+        requestAnimationFrame(() => {
+          const scrollHeightAfter = container.scrollHeight;
+          const addedHeight = scrollHeightAfter - scrollHeightBefore;
+          // Keep user at same visual position by adding the height of new content
+          container.scrollTop = scrollTopBefore + addedHeight;
+          
+          // Clear flag after scroll is restored
+          setTimeout(() => {
+            isLoadingOlderRef.current = false;
+          }, 100);
+        });
       } else {
         setHasMoreMessages(false);
         isLoadingOlderRef.current = false;
