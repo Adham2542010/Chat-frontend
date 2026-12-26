@@ -29,3 +29,5 @@ public/decorations/
 .env
 .env.local
 .env.production
+.env.*
+TODO.md
