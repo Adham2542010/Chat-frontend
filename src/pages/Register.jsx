@@ -1,421 +1,270 @@
-import React, { useRef, useState, useEffect } from 'react'
-import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator } from '@/components/ui/input-otp'
-import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '@/hooks/useAuth'
-import { ThemeToggle } from '@/components/ui/theme-toggle'
-import { 
-  Eye, 
-  EyeOff, 
-  Mail, 
-  Lock, 
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { motion } from 'motion/react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
+import LanguageSelector from '@/components/ui/LanguageSelector';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Eye,
+  EyeOff,
+  Mail,
+  Lock,
   User,
-  MessageCircle, 
-  Sparkles,
-  UserPlus,
+  MessageCircle,
+  ArrowRight,
   AlertCircle,
-  CheckCircle
-} from 'lucide-react'
+  CheckCircle2,
+  Sparkles,
+  ShieldCheck,
+  Zap,
+} from 'lucide-react';
 
 const Register = () => {
-  const { t } = useTranslation()
+  const { t } = useTranslation();
   const [formData, setFormData] = useState({
     username: '',
     email: '',
     password: '',
-    confirmPassword: ''
-  })
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [errors, setErrors] = useState({})
-  const [submitError, setSubmitError] = useState('')
-  const [touched, setTouched] = useState({})
-  const [step, setStep] = useState('form') // 'form' | 'verify'
-  const [verificationCode, setVerificationCode] = useState('')
-  const [otp, setOtp] = useState(['', '', '', '', '', ''])
-  // Refs no longer needed when using shadcn Input OTP
-  const otpRefs = useRef(Array.from({ length: 6 }, () => React.createRef()))
-
-  useEffect(() => {
-    if (step === 'verify') {
-      // Focus handled by InputOTP component
-    }
-  }, [step])
-  const [verificationEmail, setVerificationEmail] = useState('')
-  const { register, verifyEmail } = useAuth()
-  const navigate = useNavigate()
+    confirmPassword: '',
+  });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
+  const [touched, setTouched] = useState({});
+  const { register } = useAuth();
+  const navigate = useNavigate();
 
   const validateForm = () => {
-    const newErrors = {}
+    const newErrors = {};
 
-    // Username validation - allows English, Arabic, numbers, and underscores
     if (!formData.username.trim()) {
-      newErrors.username = t('validation.usernameRequired')
+      newErrors.username = t('validation.usernameRequired');
     } else if (formData.username.length < 3) {
-      newErrors.username = t('validation.usernameMinLength')
+      newErrors.username = t('validation.usernameMinLength');
     } else if (!/^[\u0600-\u06FFa-zA-Z0-9_]+$/.test(formData.username)) {
-      newErrors.username = t('validation.usernameFormat')
+      newErrors.username = t('validation.usernameFormat');
     }
 
-    // Email validation
     if (!formData.email.trim()) {
-      newErrors.email = t('validation.emailRequired')
+      newErrors.email = t('validation.emailRequired');
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      newErrors.email = t('validation.emailInvalid')
+      newErrors.email = t('validation.emailInvalid');
     }
 
-    // Password validation
     if (!formData.password) {
-      newErrors.password = t('validation.passwordRequired')
+      newErrors.password = t('validation.passwordRequired');
     } else if (formData.password.length < 6) {
-      newErrors.password = t('validation.passwordMinLength')
+      newErrors.password = t('validation.passwordMinLength');
     } else if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(formData.password)) {
-      newErrors.password = t('validation.passwordStrength')
+      newErrors.password = t('validation.passwordStrength');
     }
 
-    // Confirm password validation
     if (!formData.confirmPassword) {
-      newErrors.confirmPassword = t('validation.confirmPasswordRequired')
+      newErrors.confirmPassword = t('validation.confirmPasswordRequired');
     } else if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = t('validation.passwordsDontMatch')
+      newErrors.confirmPassword = t('validation.passwordsDontMatch');
     }
 
-    setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
-  }
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    setSubmitError('')
-    
-    // Mark all fields as touched when submitting
-    setTouched({
-      username: true,
-      email: true,
-      password: true,
-      confirmPassword: true
-    })
-    
-    // Validate form before submission
-    if (!validateForm()) {
-      return
-    }
+    e.preventDefault();
+    setSubmitError('');
+    setTouched({ username: true, email: true, password: true, confirmPassword: true });
 
-    setLoading(true)
+    if (!validateForm()) return;
+
+    setLoading(true);
     try {
       const res = await register({
         username: formData.username,
         email: formData.email,
-        password: formData.password
-      })
+        password: formData.password,
+      });
 
-      if (res?.status === 'pending_verification') {
-        setVerificationEmail(res.email || formData.email)
-        setStep('verify')
-      } else if (res?.status === 'success') {
-        // Fallback in case backend still returns success
-        navigate('/chat')
+      if (res?.status === 'success') {
+        navigate('/chat');
       } else {
-        setSubmitError(t('validation.unexpectedError'))
+        setSubmitError(t('validation.unexpectedError'));
       }
     } catch (error) {
-      setSubmitError(error.response?.data?.message || t('validation.registrationFailed'))
+      setSubmitError(error.response?.data?.message || t('validation.registrationFailed'));
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleChange = (e) => {
-    const { name, value } = e.target
-    setFormData({
-      ...formData,
-      [name]: value
-    })
-    
-    // Clear error when user starts typing
-    if (errors[name]) {
-      setErrors(prev => ({
-        ...prev,
-        [name]: ''
-      }))
-    }
-    
-    // Clear submit error when user makes any change
-    if (submitError) {
-      setSubmitError('')
-    }
-  }
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: '' }));
+    if (submitError) setSubmitError('');
+  };
 
   const handleBlur = (e) => {
-    const { name } = e.target
-    
-    // Mark field as touched
-    setTouched(prev => ({
-      ...prev,
-      [name]: true
-    }))
-  }
+    setTouched((prev) => ({ ...prev, [e.target.name]: true }));
+  };
 
-  const shouldShowError = (fieldName) => {
-    return touched[fieldName] && errors[fieldName]
-  }
+  const shouldShowError = (field) => touched[field] && errors[field];
 
   const getPasswordStrength = () => {
-    if (!formData.password) return 0
-    let strength = 0
-    if (formData.password.length >= 6) strength += 1
-    if (/(?=.*[a-z])/.test(formData.password)) strength += 1
-    if (/(?=.*[A-Z])/.test(formData.password)) strength += 1
-    if (/(?=.*\d)/.test(formData.password)) strength += 1
-    return strength
-  }
+    if (!formData.password) return 0;
+    let strength = 0;
+    if (formData.password.length >= 6) strength += 1;
+    if (/(?=.*[a-z])/.test(formData.password)) strength += 1;
+    if (/(?=.*[A-Z])/.test(formData.password)) strength += 1;
+    if (/(?=.*\d)/.test(formData.password)) strength += 1;
+    return strength;
+  };
 
-  const handleVerify = async (e) => {
-    e.preventDefault()
-    setSubmitError('')
+  const passwordStrength = getPasswordStrength();
+  const strengthColors = ['', 'bg-rose-500', 'bg-amber-500', 'bg-sky-500', 'bg-emerald-500'];
 
-    const concatenated = otp.join('').trim()
-    if (concatenated.length !== 6 || /\D/.test(concatenated)) {
-      setSubmitError(t('validation.enterVerificationCode'))
-      return
-    }
-
-    setLoading(true)
-    try {
-      await verifyEmail(verificationEmail || formData.email, concatenated)
-      navigate('/chat')
-    } catch (error) {
-      setSubmitError(error.response?.data?.message || t('validation.verificationFailed'))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleOtpChange = (index, value) => {
-    if (!/^[0-9]?$/.test(value)) return
-    const next = [...otp]
-    next[index] = value
-    setOtp(next)
-    setVerificationCode(next.join(''))
-  }
-
-  const handleOtpKeyDown = () => {
-    // Navigation handled by InputOTP component
-  }
-
-  const handleOtpPaste = (e) => {
-    const text = e.clipboardData.getData('text')
-    if (!/^\d{6}$/.test(text)) return
-    const next = text.split('')
-    setOtp(next)
-    setVerificationCode(next.join(''))
-  }
-
-  const passwordStrength = getPasswordStrength()
-  // Styling for OTP slots
-  const otpSlotClass = `h-10 w-9 text-xl sm:h-10 sm:w-9 sm:text-xl md:h-10 md:w-9 md:text-lg lg:h-11 lg:w-10 lg:text-xl
-    font-medium rounded-md border
-    ${submitError ? 'border-destructive focus:ring-destructive/20' : 'border-border focus:ring-primary/20'}
-    bg-background/80 shadow-sm focus:outline-none focus:ring-2 transition-all duration-200`
-
-  if (step === 'verify') {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-primary/5 py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-        {/* Background and theme toggle reused */}
-        <div className="absolute inset-0 overflow-hidden">
-          <div className="absolute -top-40 -right-32 w-80 h-80 bg-primary/10 rounded-full blur-3xl animate-pulse"></div>
-          <div className="absolute -bottom-40 -left-32 w-80 h-80 bg-primary/10 rounded-full blur-3xl animate-pulse delay-1000"></div>
-          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-primary/5 rounded-full blur-3xl animate-pulse delay-500"></div>
+  return (
+    <div className="min-h-screen ambient-mesh flex flex-col">
+      <header className="w-full max-w-6xl mx-auto flex items-center justify-between px-5 sm:px-8 pt-5 pb-2">
+        <div className="flex items-center gap-2.5">
+          <div
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-primary-foreground shadow-sm"
+            style={{
+              background: 'linear-gradient(135deg, var(--bubble-own) 0%, var(--bubble-own-end) 100%)',
+            }}
+          >
+            <MessageCircle className="h-5 w-5 stroke-[2.2]" />
+          </div>
+          <span className="text-lg font-bold tracking-tight text-foreground">
+            {t('app.name')}
+          </span>
         </div>
-
-        <div className="absolute top-6 right-6 bg-card/80 backdrop-blur-sm p-3 rounded-xl shadow-lg border border-border/50 z-10">
+        <div className="flex items-center gap-2">
+          <LanguageSelector compact />
           <ThemeToggle />
         </div>
+      </header>
 
-        <div className="w-full max-w-md space-y-8 z-20">
-          <div className="text-center space-y-4">
-            <div className="flex items-center justify-center space-x-3 rtl:space-x-reverse">
-              <div className="relative">
-                <MessageCircle className="h-10 w-10 text-primary" />
-                <Sparkles className="h-4 w-4 text-primary absolute -top-1 -right-1" />
-              </div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
-                {t('app.name')}
-              </h1>
-            </div>
-            <p className="text-muted-foreground text-lg">
-              {t('auth.verifyDesc')}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-5 sm:px-8 py-6 sm:py-10 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        {/* Left editorial highlight */}
+        <motion.section
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="hidden lg:flex lg:col-span-5 flex-col gap-7"
+        >
+          <div className="space-y-4">
+            <span className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card/80 px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-xs">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Takes less than a minute
+            </span>
+            <h1 className="text-4xl font-bold tracking-tight text-foreground leading-[1.15]">
+              Create your space on {t('app.name')}.
+            </h1>
+            <p className="text-base text-muted-foreground leading-relaxed">
+              Personalize your profile card, connect with friends, build group rooms, and enjoy smooth real-time chat across any device.
             </p>
           </div>
 
-          <Card className="bg-card/80 backdrop-blur-sm border-border/50 shadow-2xl">
-            <CardHeader className="space-y-1 pb-4">
-              <CardTitle className="text-2xl font-bold text-center flex items-center justify-center gap-2">
-                <Mail className="h-6 w-6" />
-                {t('auth.checkEmail')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {submitError && (
-                <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 flex items-center space-x-3 rtl:space-x-reverse">
-                  <AlertCircle className="h-5 w-5 text-destructive flex-shrink-0" />
-                  <p className="text-destructive text-sm">{submitError}</p>
-                </div>
-              )}
-
-              <div className="space-y-2 text-sm text-muted-foreground">
-                <p>{t('auth.codeSentTo')}</p>
-                <p className="font-medium text-foreground break-all">{verificationEmail || formData.email}</p>
-                <p className="text-xs">{t('auth.enterCode')}</p>
-              </div>
-
-              <form onSubmit={handleVerify} className="space-y-5">
-                <div className="space-y-3">
-                  <div className="flex justify-center" onPaste={handleOtpPaste}>
-                    <InputOTP
-                      maxLength={6}
-                      autoFocus
-                      aria-label="Verification code"
-                      className="mx-auto w-full max-w-[340px] sm:max-w-[360px] md:max-w-[360px] lg:max-w-[400px]"
-                      value={verificationCode}
-                      onChange={(val) => {
-                        const digits = String(val || '').replace(/\D/g, '').slice(0, 6)
-                        const arr = digits.padEnd(6, ' ').split('').map((c) => (c.trim() === '' ? '' : c))
-                        setVerificationCode(digits)
-                        setOtp(arr)
-                      }}
-                      disabled={loading}
-                    >
-                      <div className="flex flex-wrap md:flex-nowrap items-center justify-center gap-x-2 gap-y-2 sm:gap-x-2 md:gap-x-3">
-                        <InputOTPGroup className="flex gap-2 sm:gap-2 md:gap-3">
-                          <InputOTPSlot index={0} className={otpSlotClass} />
-                          <InputOTPSlot index={1} className={otpSlotClass} />
-                          <InputOTPSlot index={2} className={otpSlotClass} />
-                        </InputOTPGroup>
-                        <InputOTPSeparator className="hidden sm:inline-flex opacity-50 mx-1 sm:mx-2" />
-                        <InputOTPGroup className="flex gap-2 sm:gap-2 md:gap-3">
-                          <InputOTPSlot index={3} className={otpSlotClass} />
-                          <InputOTPSlot index={4} className={otpSlotClass} />
-                          <InputOTPSlot index={5} className={otpSlotClass} />
-                        </InputOTPGroup>
-                      </div>
-                    </InputOTP>
+          <div className="space-y-3">
+            {[
+              { icon: Zap, title: t('features.realTimeChat'), desc: 'Instant delivery, seen indicators, and live typing.' },
+              { icon: Sparkles, title: t('features.smartThemes'), desc: 'Switch between Light, Sand, and Midnight anytime.' },
+              { icon: ShieldCheck, title: t('features.secure'), desc: 'Private blocking controls and protected accounts.' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="flex items-start gap-3.5 rounded-2xl border border-border/70 bg-card/80 p-3.5 shadow-xs"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-soft-foreground">
+                    <Icon className="h-4 w-4" />
                   </div>
-                  <p className="text-xs text-muted-foreground text-center">{t('auth.codeExpires')}</p>
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">{item.title}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{item.desc}</p>
+                  </div>
                 </div>
-
-                <Button
-                  type="submit"
-                  className="w-full py-6 text-base font-semibold"
-                  disabled={loading}
-                >
-                  {loading ? t('auth.verifying') : t('auth.verifyEmail')}
-                </Button>
-
-                <button
-                  type="button"
-                  onClick={() => setStep('form')}
-                  className="cursor-pointer w-full text-xs text-muted-foreground hover:text-foreground mt-2"
-                >
-                  {t('auth.backToEdit')}
-                </button>
-              </form>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-primary/5 py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Animated Background Elements */}
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 -right-32 w-80 h-80 bg-primary/10 rounded-full blur-3xl animate-pulse"></div>
-        <div className="absolute -bottom-40 -left-32 w-80 h-80 bg-primary/10 rounded-full blur-3xl animate-pulse delay-1000"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-primary/5 rounded-full blur-3xl animate-pulse delay-500"></div>
-      </div>
-
-      {/* Theme Toggle */}
-      <div className="absolute top-6 right-6 bg-card/80 backdrop-blur-sm p-3 rounded-xl shadow-lg border border-border/50 z-10">
-        <ThemeToggle />
-      </div>
-
-      {/* Main Content */}
-      <div className="w-full max-w-md space-y-8 z-20">
-        {/* Header */}
-        <div className="text-center space-y-4">
-          <div className="flex items-center justify-center space-x-3 rtl:space-x-reverse">
-            <div className="relative">
-              <MessageCircle className="h-10 w-10 text-primary" />
-              <Sparkles className="h-4 w-4 text-primary absolute -top-1 -right-1" />
-            </div>
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
-              {t('app.name')}
-            </h1>
+              );
+            })}
           </div>
-          <p className="text-muted-foreground text-lg">
-            {t('auth.createAccountDesc')}
-          </p>
-        </div>
+        </motion.section>
 
-        {/* Register Card */}
-        <Card className="bg-card/80 backdrop-blur-sm border-border/50 shadow-2xl transition-all duration-300 hover:shadow-primary/10 hover:shadow-xl">
-          <CardHeader className="space-y-1 pb-6">
-            <CardTitle className="text-2xl font-bold text-center flex items-center justify-center gap-2">
-              <UserPlus className="h-6 w-6" />
-              {t('auth.signUp')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Submit Error Message */}
+        {/* Form card */}
+        <motion.section
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+          className="lg:col-span-7 w-full max-w-md mx-auto"
+        >
+          <div className="rounded-3xl border border-border/80 bg-card p-6 sm:p-8 shadow-card">
+            <div className="space-y-1.5 mb-6">
+              <h2 className="text-2xl font-bold tracking-tight text-foreground">
+                {t('auth.signUp')}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {t('auth.createAccountDesc')}
+              </p>
+            </div>
+
             {submitError && (
-              <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 flex items-center space-x-3 rtl:space-x-reverse animate-in fade-in duration-300">
-                <AlertCircle className="h-5 w-5 text-destructive flex-shrink-0" />
-                <p className="text-destructive text-sm">{submitError}</p>
+              <div className="mb-4 rounded-xl border border-destructive/25 bg-destructive/8 p-3 flex items-center gap-2.5 text-sm text-destructive">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{submitError}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-              {/* Username Input */}
-              <div className="space-y-2">
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+              {/* Username */}
+              <div className="space-y-1.5">
+                <label htmlFor="reg-username" className="text-xs font-medium text-foreground">
+                  {t('auth.username')}
+                </label>
                 <div className="relative">
-                  <User className={`absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 ${
-                    shouldShowError('username') ? 'text-destructive' : 'text-muted-foreground'
-                  }`} />
+                  <User
+                    className={`pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 ${
+                      shouldShowError('username') ? 'text-destructive' : 'text-muted-foreground'
+                    }`}
+                  />
                   <Input
+                    id="reg-username"
                     name="username"
                     placeholder={t('auth.chooseUsername')}
                     value={formData.username}
                     onChange={handleChange}
                     onBlur={handleBlur}
                     disabled={loading}
-                    className={`ps-10 pe-4 py-6 transition-all duration-200 focus:ring-2 ${
-                      shouldShowError('username') 
-                        ? 'border-destructive bg-destructive/5 focus:ring-destructive/20' 
-                        : 'border-border/70 bg-background/50 focus:bg-background focus:ring-primary/20'
+                    className={`h-11 rounded-xl ps-10 pe-4 bg-surface-subtle/60 focus-visible:bg-card ${
+                      shouldShowError('username') ? 'border-destructive' : 'border-border'
                     }`}
                   />
                 </div>
                 {shouldShowError('username') && (
-                  <p className="text-destructive text-sm flex items-center space-x-2 rtl:space-x-reverse animate-in fade-in duration-300">
-                    <AlertCircle className="h-3 w-3" />
+                  <p className="text-xs text-destructive flex items-center gap-1.5">
+                    <AlertCircle className="h-3 w-3 shrink-0" />
                     <span>{errors.username}</span>
                   </p>
                 )}
               </div>
 
-              {/* Email Input */}
-              <div className="space-y-2">
+              {/* Email */}
+              <div className="space-y-1.5">
+                <label htmlFor="reg-email" className="text-xs font-medium text-foreground">
+                  {t('auth.email')}
+                </label>
                 <div className="relative">
-                  <Mail className={`absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 ${
-                    shouldShowError('email') ? 'text-destructive' : 'text-muted-foreground'
-                  }`} />
+                  <Mail
+                    className={`pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 ${
+                      shouldShowError('email') ? 'text-destructive' : 'text-muted-foreground'
+                    }`}
+                  />
                   <Input
+                    id="reg-email"
                     name="email"
                     type="email"
                     placeholder={t('auth.enterEmail')}
@@ -423,70 +272,66 @@ const Register = () => {
                     onChange={handleChange}
                     onBlur={handleBlur}
                     disabled={loading}
-                    className={`ps-10 pe-4 py-6 transition-all duration-200 focus:ring-2 ${
-                      shouldShowError('email') 
-                        ? 'border-destructive bg-destructive/5 focus:ring-destructive/20' 
-                        : 'border-border/70 bg-background/50 focus:bg-background focus:ring-primary/20'
+                    className={`h-11 rounded-xl ps-10 pe-4 bg-surface-subtle/60 focus-visible:bg-card ${
+                      shouldShowError('email') ? 'border-destructive' : 'border-border'
                     }`}
                   />
                 </div>
                 {shouldShowError('email') && (
-                  <p className="text-destructive text-sm flex items-center space-x-2 rtl:space-x-reverse animate-in fade-in duration-300">
-                    <AlertCircle className="h-3 w-3" />
+                  <p className="text-xs text-destructive flex items-center gap-1.5">
+                    <AlertCircle className="h-3 w-3 shrink-0" />
                     <span>{errors.email}</span>
                   </p>
                 )}
               </div>
 
-              {/* Password Input */}
-              <div className="space-y-2">
+              {/* Password */}
+              <div className="space-y-1.5">
+                <label htmlFor="reg-password" className="text-xs font-medium text-foreground">
+                  {t('auth.password')}
+                </label>
                 <div className="relative">
-                  <Lock className={`absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 ${
-                    shouldShowError('password') ? 'text-destructive' : 'text-muted-foreground'
-                  }`} />
+                  <Lock
+                    className={`pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 ${
+                      shouldShowError('password') ? 'text-destructive' : 'text-muted-foreground'
+                    }`}
+                  />
                   <Input
+                    id="reg-password"
                     name="password"
-                    type={showPassword ? "text" : "password"}
+                    type={showPassword ? 'text' : 'password'}
                     placeholder={t('auth.createPassword')}
                     value={formData.password}
                     onChange={handleChange}
                     onBlur={handleBlur}
                     disabled={loading}
-                    className={`ps-10 pe-12 py-6 transition-all duration-200 focus:ring-2 ${
-                      shouldShowError('password') 
-                        ? 'border-destructive bg-destructive/5 focus:ring-destructive/20' 
-                        : 'border-border/70 bg-background/50 focus:bg-background focus:ring-primary/20'
+                    className={`h-11 rounded-xl ps-10 pe-11 bg-surface-subtle/60 focus-visible:bg-card ${
+                      shouldShowError('password') ? 'border-destructive' : 'border-border'
                     }`}
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className={`cursor-pointer absolute end-3 top-1/2 transform -translate-y-1/2 transition-colors duration-200 ${
-                      shouldShowError('password') ? 'text-destructive' : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="cursor-pointer absolute end-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                
-                {/* Password Strength Indicator */}
+
                 {formData.password && (
-                  <div className="space-y-2 animate-in fade-in duration-300">
+                  <div className="space-y-1 pt-0.5">
                     <div className="flex gap-1">
                       {[1, 2, 3, 4].map((level) => (
                         <div
                           key={level}
-                          className={`h-1 flex-1 rounded-full transition-all duration-300 ${
-                            level <= passwordStrength
-                              ? level === 1 ? 'bg-red-500' :
-                                level === 2 ? 'bg-orange-500' :
-                                level === 3 ? 'bg-yellow-500' : 'bg-green-500'
-                              : 'bg-muted'
+                          className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${
+                            level <= passwordStrength ? strengthColors[passwordStrength] : 'bg-muted'
                           }`}
                         />
                       ))}
                     </div>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[11px] text-muted-foreground">
                       {passwordStrength === 0 && t('passwordStrength.enter')}
                       {passwordStrength === 1 && t('passwordStrength.weak')}
                       {passwordStrength === 2 && t('passwordStrength.fair')}
@@ -495,130 +340,111 @@ const Register = () => {
                     </p>
                   </div>
                 )}
-                
+
                 {shouldShowError('password') && (
-                  <p className="text-destructive text-sm flex items-center space-x-2 rtl:space-x-reverse animate-in fade-in duration-300">
-                    <AlertCircle className="h-3 w-3" />
+                  <p className="text-xs text-destructive flex items-center gap-1.5">
+                    <AlertCircle className="h-3 w-3 shrink-0" />
                     <span>{errors.password}</span>
                   </p>
                 )}
               </div>
 
-              {/* Confirm Password Input */}
-              <div className="space-y-2">
+              {/* Confirm Password */}
+              <div className="space-y-1.5">
+                <label htmlFor="reg-confirm" className="text-xs font-medium text-foreground">
+                  {t('auth.confirmPassword')}
+                </label>
                 <div className="relative">
-                  <Lock className={`absolute start-3 top-1/2 transform -translate-y-1/2 h-4 w-4 ${
-                    shouldShowError('confirmPassword') ? 'text-destructive' : 'text-muted-foreground'
-                  }`} />
+                  <Lock
+                    className={`pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 ${
+                      shouldShowError('confirmPassword') ? 'text-destructive' : 'text-muted-foreground'
+                    }`}
+                  />
                   <Input
+                    id="reg-confirm"
                     name="confirmPassword"
-                    type={showConfirmPassword ? "text" : "password"}
+                    type={showConfirmPassword ? 'text' : 'password'}
                     placeholder={t('auth.confirmYourPassword')}
                     value={formData.confirmPassword}
                     onChange={handleChange}
                     onBlur={handleBlur}
                     disabled={loading}
-                    className={`ps-10 pe-12 py-6 transition-all duration-200 focus:ring-2 ${
-                      shouldShowError('confirmPassword') 
-                        ? 'border-destructive bg-destructive/5 focus:ring-destructive/20' 
-                        : 'border-border/70 bg-background/50 focus:bg-background focus:ring-primary/20'
+                    className={`h-11 rounded-xl ps-10 pe-11 bg-surface-subtle/60 focus-visible:bg-card ${
+                      shouldShowError('confirmPassword') ? 'border-destructive' : 'border-border'
                     }`}
                   />
                   <button
                     type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className={`cursor-pointer absolute end-3 top-1/2 transform -translate-y-1/2 transition-colors duration-200 ${
-                      shouldShowError('confirmPassword') ? 'text-destructive' : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                    aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                    className="cursor-pointer absolute end-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                   >
                     {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                
-                {/* Password Match Indicator */}
+
                 {formData.confirmPassword && formData.password && (
-                  <div className="flex items-center space-x-2 rtl:space-x-reverse text-sm animate-in fade-in duration-300">
+                  <div className="flex items-center gap-1.5 text-xs">
                     {formData.password === formData.confirmPassword ? (
                       <>
-                        <CheckCircle className="h-4 w-4 text-green-500" />
-                        <span className="text-green-600">{t('validation.passwordsMatch')}</span>
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span className="text-emerald-600 dark:text-emerald-400">{t('validation.passwordsMatch')}</span>
                       </>
                     ) : (
                       <>
-                        <AlertCircle className="h-4 w-4 text-destructive" />
+                        <AlertCircle className="h-3.5 w-3.5 text-destructive" />
                         <span className="text-destructive">{t('validation.passwordsDontMatch')}</span>
                       </>
                     )}
                   </div>
                 )}
-                
+
                 {shouldShowError('confirmPassword') && (
-                  <p className="text-destructive text-sm flex items-center space-x-2 rtl:space-x-reverse animate-in fade-in duration-300">
-                    <AlertCircle className="h-3 w-3" />
+                  <p className="text-xs text-destructive flex items-center gap-1.5">
+                    <AlertCircle className="h-3 w-3 shrink-0" />
                     <span>{errors.confirmPassword}</span>
                   </p>
                 )}
               </div>
 
-              {/* Submit Button */}
-              <Button 
-                type="submit" 
-                className="w-full py-6 text-base font-semibold transition-all duration-300 bg-primary hover:bg-primary/90 hover:scale-[1.02] active:scale-[0.98] shadow-lg hover:shadow-primary/25"
+              <Button
+                type="submit"
                 disabled={loading}
+                className="w-full h-11 rounded-xl text-sm font-semibold shadow-sm hover:shadow-md transition-all active:scale-[0.99] mt-2"
+                style={{
+                  background: 'linear-gradient(135deg, var(--bubble-own) 0%, var(--bubble-own-end) 100%)',
+                }}
               >
                 {loading ? (
-                  <div className="flex items-center space-x-2 rtl:space-x-reverse">
-                    <div className="h-4 w-4 border-2 border-background border-t-transparent rounded-full animate-spin" />
-                    <span>{t('auth.creatingAccount')}</span>
-                  </div>
+                  <span className="flex items-center gap-2">
+                    <span className="h-4 w-4 rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground animate-spin" />
+                    {t('auth.creatingAccount')}
+                  </span>
                 ) : (
-                  <div className="flex items-center space-x-2 rtl:space-x-reverse">
-                    <UserPlus className="h-4 w-4" />
-                    <span>{t('auth.signUp')}</span>
-                  </div>
+                  <span className="flex items-center gap-2">
+                    {t('auth.signUp')}
+                    <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+                  </span>
                 )}
               </Button>
             </form>
 
-            {/* Sign In Link */}
-            <div className="text-center pt-4 border-t border-border/30">
-              <p className="text-muted-foreground">
+            <div className="mt-6 pt-5 border-t border-border/70 text-center">
+              <p className="text-sm text-muted-foreground">
                 {t('auth.hasAccount')}{' '}
-                <Link 
-                  to="/login" 
-                  className="cursor-pointer text-primary font-semibold hover:text-primary/80 hover:underline transition-all duration-200"
+                <Link
+                  to="/login"
+                  className="font-semibold text-primary hover:underline underline-offset-4 transition-colors"
                 >
                   {t('auth.signInHere')}
                 </Link>
               </p>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Features Preview */}
-        <div className="grid grid-cols-3 gap-4 text-center text-xs text-muted-foreground">
-          <div className="space-y-1">
-            <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mx-auto">
-              <MessageCircle className="h-4 w-4 text-primary" />
-            </div>
-            <span>{t('features.realTimeChat')}</span>
           </div>
-          <div className="space-y-1">
-            <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mx-auto">
-              <Sparkles className="h-4 w-4 text-primary" />
-            </div>
-            <span>{t('features.smartThemes')}</span>
-          </div>
-          <div className="space-y-1">
-            <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mx-auto">
-              <User className="h-4 w-4 text-primary" />
-            </div>
-            <span>{t('features.easySetup')}</span>
-          </div>
-        </div>
-      </div>
+        </motion.section>
+      </main>
     </div>
-  )
-}
+  );
+};
 
-export default Register
+export default Register;

@@ -26,7 +26,7 @@ const saveToHistory = (query) => {
     history.unshift(query);
     history = history.slice(0, MAX_HISTORY);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
-  } catch {}
+  } catch { /* localStorage unavailable */ }
 };
 
 // Shuffle array
@@ -126,7 +126,6 @@ const SongPicker = ({ open, onOpenChange, currentSong, onSelect }) => {
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [playing, setPlaying] = useState(null);
   const [selectedTrack, setSelectedTrack] = useState(null);
-  const [suggestionType, setSuggestionType] = useState('trending');
   const audioRef = useRef(null);
   const searchTimeoutRef = useRef(null);
 
@@ -179,12 +178,10 @@ const SongPicker = ({ open, onOpenChange, currentSong, onSelect }) => {
       // Take up to 3 random unique searches from history
       const shuffledHistory = shuffleArray([...history]);
       queries = shuffledHistory.slice(0, Math.min(3, history.length));
-      setSuggestionType('history');
     } else {
       // Use trending/popular queries
       const trendingQueries = ['top hits 2024', 'popular songs', 'trending music', 'viral hits', 'best songs 2024'];
       queries = shuffleArray(trendingQueries).slice(0, 3);
-      setSuggestionType('trending');
     }
 
     try {

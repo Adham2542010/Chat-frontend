@@ -1,24 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 
-/**
- * SlideOver
- * A generic slide-over panel with overlay.
- *
- * Props:
- * - open: boolean
- * - onClose: () => void
- * - side: 'right' | 'left' | 'bottom' (default: 'right')
- * - width: Tailwind width classes for panel (default: 'w-full sm:w-[420px] md:w-[520px]')
- * - className: extra classes for panel container
- * - overlayClassName: extra classes for overlay
- * - children: panel content
- */
 const SlideOver = ({
   open,
   onClose,
   side = 'right',
-  width = 'w-full sm:w-[420px] md:w-[520px]',
+  width = 'w-full sm:w-[440px]',
   className = '',
   overlayClassName = '',
   children,
@@ -36,7 +24,6 @@ const SlideOver = ({
     return () => document.removeEventListener('keydown', onEsc);
   }, [open, onClose]);
 
-  // Watch for RTL changes
   useEffect(() => {
     const checkRtl = () => setIsRtl(document.documentElement.dir === 'rtl');
     const observer = new MutationObserver(checkRtl);
@@ -44,73 +31,66 @@ const SlideOver = ({
     return () => observer.disconnect();
   }, []);
 
-  // Panel transform classes based on side (RTL-aware)
-  const sideClasses = {
-    right: open ? 'translate-x-0' : (isRtl ? '-translate-x-full' : 'translate-x-full'),
-    left: open ? 'translate-x-0' : (isRtl ? 'translate-x-full' : '-translate-x-full'),
-    bottom: open ? 'translate-y-0' : 'translate-y-full',
-  };
-
-  const positionClasses = {
-    right: `${isRtl ? 'left-0' : 'right-0'} top-0 h-full`,
-    left: `${isRtl ? 'right-0' : 'left-0'} top-0 h-full`,
-    bottom: 'left-0 bottom-0 w-full',
-  };
-
-  const sizeClasses = side === 'bottom' ? 'w-full max-h-[92vh] rounded-t-2xl' : `${width}`;
+  const isRightSide = side === 'right';
+  const hiddenX = isRightSide ? (isRtl ? '-100%' : '100%') : isRtl ? '100%' : '-100%';
+  const anchorClass = isRightSide
+    ? isRtl
+      ? 'left-0 border-e'
+      : 'right-0 border-s'
+    : isRtl
+    ? 'right-0 border-s'
+    : 'left-0 border-e';
 
   return (
-    <div
-      inert={!open ? '' : undefined}
-      className={`fixed inset-0 z-[70] pointer-events-none ${open ? '' : ''}`}
-      onClick={(e) => e.stopPropagation()}
-    >
-      {/* Overlay */}
-      <div
-        className={`absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-300 ${
-          open ? 'opacity-100' : 'opacity-0'
-        } ${overlayClassName}`}
-        onClick={onClose}
-        role="button"
-        aria-label="Close overlay"
-        tabIndex={-1}
-        style={{ pointerEvents: open ? 'auto' : 'none' }}
-      />
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-[70]" onClick={(e) => e.stopPropagation()}>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className={`absolute inset-0 bg-foreground/20 backdrop-blur-[3px] ${overlayClassName}`}
+            onClick={onClose}
+            role="button"
+            aria-label="Close overlay"
+            tabIndex={-1}
+          />
 
-      {/* Panel */}
-      <div
-        className={`absolute ${positionClasses[side]} ${sizeClasses} bg-card/95 supports-[backdrop-filter]:bg-card/80 backdrop-blur-lg border-s border-border shadow-2xl pointer-events-auto transform transition-transform duration-300 ease-out ${
-          sideClasses[side]
-        } ${className}`}
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          // Safe-area support for bottom sheet
-          paddingBottom: side === 'bottom' ? 'max(env(safe-area-inset-bottom), 1rem)' : undefined,
-        }}
-      >
-        <div className="flex items-start justify-between p-4 border-b border-border sticky top-0 bg-card/80 backdrop-blur z-10">
-          <div className="min-w-0">
-            {title && <h3 className="text-base sm:text-lg font-semibold truncate">{title}</h3>}
-            {description && (
-              <p className="text-xs sm:text-sm text-muted-foreground truncate mt-1">{description}</p>
-            )}
-          </div>
-          {showClose && (
-            <button
-              onClick={onClose}
-              className="p-2 rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
-              aria-label="Close panel"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          )}
-        </div>
+          <motion.div
+            initial={side === 'bottom' ? { y: '100%' } : { x: hiddenX }}
+            animate={side === 'bottom' ? { y: 0 } : { x: 0 }}
+            exit={side === 'bottom' ? { y: '100%' } : { x: hiddenX }}
+            transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+            className={`absolute ${
+              side === 'bottom' ? 'left-0 bottom-0 w-full max-h-[92vh] rounded-t-3xl border-t' : `${anchorClass} top-0 h-full ${width}`
+            } bg-card border-border/80 shadow-card flex flex-col ${className}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-border/70 shrink-0">
+              <div className="min-w-0">
+                {title && <h3 className="text-base font-bold tracking-tight text-foreground truncate">{title}</h3>}
+                {description && (
+                  <p className="text-xs text-muted-foreground mt-0.5 truncate">{description}</p>
+                )}
+              </div>
+              {showClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="cursor-pointer rounded-xl p-2 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+                  aria-label="Close panel"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
 
-        <div className="overflow-y-auto max-h-[calc(100%-3.25rem)]">
-          {children}
+            <div className="flex-1 overflow-y-auto">{children}</div>
+          </motion.div>
         </div>
-      </div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 };
 

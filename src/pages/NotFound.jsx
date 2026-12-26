@@ -1,70 +1,63 @@
-import React from 'react'
-import { useTranslation } from 'react-i18next'
-import { useTheme } from '../components/ui/theme-provider'
-import { Button } from '../components/ui/button'
-import { Link } from 'react-router-dom'
-import { Home, ArrowRight } from 'lucide-react'
+import React from 'react';
+import { motion } from 'motion/react';
+import { useTranslation } from 'react-i18next';
+import { useTheme } from '../components/ui/theme-provider';
+import { Button } from '../components/ui/button';
+import { Link } from 'react-router-dom';
+import { Home, ArrowRight } from 'lucide-react';
 
 export default function NotFound() {
-  const { t } = useTranslation()
-  const { theme } = useTheme()
-  const [systemDark, setSystemDark] = React.useState(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return false
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
-  })
-  React.useEffect(() => {
-    if (!window.matchMedia) return
-    const mql = window.matchMedia('(prefers-color-scheme: dark)')
-    const handler = (e) => setSystemDark(e.matches)
-    if (mql.addEventListener) mql.addEventListener('change', handler)
-    else mql.addListener(handler)
-    return () => {
-      if (mql.removeEventListener) mql.removeEventListener('change', handler)
-      else mql.removeListener(handler)
-    }
-  }, [])
-
-  const isDark = theme === 'dark' || (theme === 'system' && systemDark)
-  const src = isDark ? '/404-dark.svg' : '/404.svg'
+  const { t } = useTranslation();
+  const { resolvedTheme } = useTheme();
+  const src = resolvedTheme === 'dark' ? '/404-dark.svg' : '/404.svg';
 
   return (
-    <div className={`h-screen overflow-hidden ${isDark ? 'bg-[#0b1220]' : 'bg-white'}`}>
-      <div className="mx-auto max-w-[980px] px-6 pt-8 pb-6 sm:pt-12 sm:pb-8">
-        <div className="w-full max-w-2xl mx-auto text-center flex flex-col items-center gap-4">
-          <object
-            data={src}
-            type="image/svg+xml"
-            className="w-full max-w-[560px] h-auto max-h-[48vh] sm:max-h-[56vh]"
-            aria-label="404 - Not Found illustration"
-          >
-            <img src={src} alt="404 - Not Found" className="w-full max-w-[560px] max-h-[48vh] sm:max-h-[56vh]" />
-          </object>
-
-          <div className="flex flex-col gap-3">
-            <h1 className={`text-3xl sm:text-4xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-gray-900'}`}>
-              {t('notFound.title')}
-            </h1>
-            <p className={`text-sm sm:text-base ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-              {t('notFound.description')}
-            </p>
-          </div>
-
-          <div className="mt-2 flex flex-col sm:flex-row items-center gap-3">
-            <Button asChild size="lg">
-              <Link to="/" aria-label={t('notFound.backToHome')}>
-                <Home className="size-5" aria-hidden="true" />
-                {t('notFound.backToHome')}
-              </Link>
-            </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link to="/chat" aria-label={t('notFound.openChat')}>
-                {t('notFound.openChat')}
-                <ArrowRight className="size-5 rtl:rotate-180" aria-hidden="true" />
-              </Link>
-            </Button>
-          </div>
+    <div className="min-h-screen ambient-mesh flex items-center justify-center px-6 py-10">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-xl text-center flex flex-col items-center gap-6"
+      >
+        <div className="w-full max-w-[420px] rounded-3xl border border-border/70 bg-card/85 p-5 shadow-card">
+          <img
+            src={src}
+            alt="404 - Not Found"
+            className="w-full h-auto max-h-[40vh] object-contain mx-auto"
+          />
         </div>
-      </div>
+
+        <div className="space-y-2">
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
+            {t('notFound.title')}
+          </h1>
+          <p className="text-sm sm:text-base text-muted-foreground max-w-md mx-auto">
+            {t('notFound.description')}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Button
+            asChild
+            size="lg"
+            className="rounded-xl"
+            style={{
+              background: 'linear-gradient(135deg, var(--bubble-own) 0%, var(--bubble-own-end) 100%)',
+            }}
+          >
+            <Link to="/">
+              <Home className="h-4 w-4" />
+              {t('notFound.backToHome')}
+            </Link>
+          </Button>
+          <Button asChild size="lg" variant="outline" className="rounded-xl bg-card">
+            <Link to="/chat">
+              {t('notFound.openChat')}
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+            </Link>
+          </Button>
+        </div>
+      </motion.div>
     </div>
-  )
+  );
 }

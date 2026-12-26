@@ -1,10 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { motion } from 'motion/react';
 import Loader from '@/components/common/Loader';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { useAuth } from '@/hooks/useAuth';
+import { useToast } from '@/components/ui/toast';
 import { useNavigate } from 'react-router-dom';
 import api from '@/services/api';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
@@ -14,121 +26,103 @@ import {
   MessageCircle,
   MessageSquare,
   Crown,
-  User,
-  Mail,
-  Calendar,
   Trash2,
   Power,
   Shield,
   ArrowLeft,
-  LogOut
+  LogOut,
+  Search,
+  User as UserIcon,
 } from 'lucide-react';
 
 const AdminDashboard = () => {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
+  const { toast } = useToast();
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
   const [actionLoading, setActionLoading] = useState({});
+  const [confirmState, setConfirmState] = useState(null); // { type: 'delete' | 'role', userItem }
+
+  const fetchDashboardData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [statsResponse, usersResponse] = await Promise.all([
+        api.get('/admin/dashboard'),
+        api.get('/admin/users'),
+      ]);
+      setStats(statsResponse.data.stats);
+      setUsers(usersResponse.data);
+    } catch (error) {
+      if (error.response?.status === 403) navigate('/chat');
+      else toast('Failed to load dashboard data', { variant: 'error' });
+    } finally {
+      setLoading(false);
+    }
+  }, [navigate, toast]);
 
   useEffect(() => {
-    // Check if user is admin
     if (user?.role !== 'admin') {
       navigate('/chat');
       return;
     }
     fetchDashboardData();
-  }, [user, navigate]);
+  }, [user, navigate, fetchDashboardData]);
 
-  const fetchDashboardData = async () => {
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter(
+      (u) =>
+        (u.username || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q) ||
+        (u.role || '').toLowerCase().includes(q)
+    );
+  }, [users, search]);
+
+  const executeConfirm = async () => {
+    if (!confirmState) return;
+    const { type, userItem } = confirmState;
+    setConfirmState(null);
+    const userId = userItem._id;
+    setActionLoading((prev) => ({ ...prev, [userId]: true }));
+
     try {
-      setLoading(true);
-      const [statsResponse, usersResponse] = await Promise.all([
-        api.get('/admin/dashboard'),
-        api.get('/admin/users')
-      ]);
-      
-      setStats(statsResponse.data.stats);
-      setUsers(usersResponse.data);
-    } catch (error) {
-      console.error('Error fetching admin data:', error);
-      if (error.response?.status === 403) {
-        navigate('/chat');
+      if (type === 'delete') {
+        await api.delete(`/admin/users/${userId}`);
+        setUsers((prev) => prev.filter((u) => u._id !== userId));
+        setStats((prev) => (prev ? { ...prev, totalUsers: Math.max(0, prev.totalUsers - 1) } : prev));
+        toast(`Deleted ${userItem.username}`, { variant: 'success' });
+      } else if (type === 'role') {
+        const newRole = userItem.role === 'admin' ? 'user' : 'admin';
+        await api.patch(`/admin/users/${userId}/role`, { role: newRole });
+        setUsers((prev) => prev.map((u) => (u._id === userId ? { ...u, role: newRole } : u)));
+        toast(`${userItem.username} is now ${newRole}`, { variant: 'success' });
       }
+    } catch {
+      toast(type === 'delete' ? t('admin.failedToDelete') : t('admin.failedToUpdateRole'), {
+        variant: 'error',
+      });
     } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDeleteUser = async (userId, username) => {
-    if (!confirm(t('admin.confirmDelete', { username }))) {
-      return;
-    }
-
-    setActionLoading(prev => ({ ...prev, [userId]: true }));
-    
-    try {
-      await api.delete(`/admin/users/${userId}`);
-      setUsers(prev => prev.filter(user => user._id !== userId));
-      // Update stats
-      if (stats) {
-        setStats(prev => ({
-          ...prev,
-          totalUsers: prev.totalUsers - 1
-        }));
-      }
-    } catch (error) {
-      console.error('Error deleting user:', error);
-      alert(t('admin.failedToDelete'));
-    } finally {
-      setActionLoading(prev => ({ ...prev, [userId]: false }));
+      setActionLoading((prev) => ({ ...prev, [userId]: false }));
     }
   };
 
   const handleToggleStatus = async (userId, currentStatus) => {
-    setActionLoading(prev => ({ ...prev, [userId]: true }));
-    
+    setActionLoading((prev) => ({ ...prev, [userId]: true }));
     try {
-      const response = await api.patch(`/admin/users/${userId}/status`, {
-        isActive: !currentStatus
-      });
-      
-      setUsers(prev => prev.map(user => 
-        user._id === userId ? { ...user, isActive: !currentStatus } : user
-      ));
-    } catch (error) {
-      console.error('Error toggling user status:', error);
-      alert(t('admin.failedToUpdateStatus'));
+      await api.patch(`/admin/users/${userId}/status`, { isActive: !currentStatus });
+      setUsers((prev) =>
+        prev.map((u) => (u._id === userId ? { ...u, isActive: !currentStatus } : u))
+      );
+      toast(currentStatus ? 'User deactivated' : 'User activated', { variant: 'success' });
+    } catch {
+      toast(t('admin.failedToUpdateStatus'), { variant: 'error' });
     } finally {
-      setActionLoading(prev => ({ ...prev, [userId]: false }));
-    }
-  };
-
-  const handleUpdateRole = async (userId, currentRole) => {
-    const newRole = currentRole === 'admin' ? 'user' : 'admin';
-    const username = users.find(u => u._id === userId)?.username;
-    
-    if (!confirm(t('admin.confirmRoleChange', { username, role: newRole }))) {
-      return;
-    }
-
-    setActionLoading(prev => ({ ...prev, [userId]: true }));
-    
-    try {
-      const response = await api.patch(`/admin/users/${userId}/role`, {
-        role: newRole
-      });
-      
-      setUsers(prev => prev.map(user => 
-        user._id === userId ? { ...user, role: newRole } : user
-      ));
-    } catch (error) {
-      console.error('Error updating user role:', error);
-      alert(t('admin.failedToUpdateRole'));
-    } finally {
-      setActionLoading(prev => ({ ...prev, [userId]: false }));
+      setActionLoading((prev) => ({ ...prev, [userId]: false }));
     }
   };
 
@@ -136,308 +130,283 @@ const AdminDashboard = () => {
     return <Loader title={t('admin.loadingDashboard')} subtitle={t('admin.fetchingData')} />;
   }
 
+  const statCards = stats
+    ? [
+        { label: t('admin.totalUsers'), value: stats.totalUsers, sub: `${stats.onlineUsers} ${t('admin.onlineNow')}`, icon: Users, tone: 'bg-primary-soft text-primary-soft-foreground' },
+        { label: t('admin.onlineUsers'), value: stats.onlineUsers, sub: t('admin.activeNow'), icon: Activity, tone: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400' },
+        { label: t('admin.conversations'), value: stats.totalConversations, sub: t('admin.totalChats'), icon: MessageCircle, tone: 'bg-sky-500/12 text-sky-600 dark:text-sky-400' },
+        { label: t('admin.messages'), value: stats.totalMessages, sub: t('admin.totalMessagesSent'), icon: MessageSquare, tone: 'bg-violet-500/12 text-violet-600 dark:text-violet-400' },
+      ]
+    : [];
+
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="bg-card shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center py-4 gap-4">
+      <header className="sticky top-0 z-30 border-b border-border/75 bg-card/88 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className="flex h-10 w-10 items-center justify-center rounded-2xl text-primary-foreground shadow-sm"
+              style={{ background: 'linear-gradient(135deg, var(--bubble-own) 0%, var(--bubble-own-end) 100%)' }}
+            >
+              <Crown className="h-5 w-5" />
+            </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground">{t('admin.title')}</h1>
-              <p className="text-sm text-muted-foreground">{t('admin.subtitle')}</p>
+              <h1 className="text-lg font-bold tracking-tight text-foreground">{t('admin.title')}</h1>
+              <p className="text-xs text-muted-foreground">{t('admin.subtitle')}</p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <ThemeToggle />
-              <Badge variant={user?.role === 'admin' ? 'default' : 'secondary'} className="flex items-center gap-1">
-                <Crown className="h-3 w-3" />
-                {user?.role?.toUpperCase()}
-              </Badge>
-              <span className="text-sm text-muted-foreground hidden sm:inline">{user?.username}</span>
-              <div className="flex items-center gap-2">
-                <Button 
-                  onClick={() => navigate('/chat')} 
-                  variant="outline"
-                  size="sm"
-                  className="flex items-center gap-2"
-                >
-                  <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-                  <span className="hidden sm:inline">{t('admin.backToChat')}</span>
-                  <span className="sm:hidden">{t('admin.back')}</span>
-                </Button>
-                <Button onClick={logout} variant="outline" size="sm" className="flex items-center gap-2">
-                  <LogOut className="h-4 w-4" />
-                  <span className="hidden sm:inline">{t('auth.logout')}</span>
-                </Button>
-              </div>
-            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Button onClick={() => navigate('/chat')} variant="outline" size="sm" className="rounded-xl h-9 text-xs">
+              <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+              <span className="hidden sm:inline">{t('admin.backToChat')}</span>
+            </Button>
+            <Button onClick={logout} variant="outline" size="sm" className="rounded-xl h-9 text-xs text-destructive border-destructive/25 hover:bg-destructive/10">
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t('auth.logout')}</span>
+            </Button>
           </div>
         </div>
       </header>
 
-      <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-        {/* Stats Cards */}
-        {stats && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <Card className="transition-all duration-300 hover:shadow-md hover:translate-y-[-2px]">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">{t('admin.totalUsers')}</CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.totalUsers}</div>
-                <p className="text-xs text-muted-foreground">
-                  {stats.onlineUsers} {t('admin.onlineNow')}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {/* Stats */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {statCards.map((card, i) => {
+            const Icon = card.icon;
+            return (
+              <motion.div
+                key={card.label}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.05, duration: 0.25 }}
+                className="rounded-3xl border border-border/80 bg-card p-5 shadow-soft"
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-medium text-muted-foreground">{card.label}</span>
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${card.tone}`}>
+                    <Icon className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                  {card.value}
                 </p>
-              </CardContent>
-            </Card>
+                <p className="text-[11px] text-muted-foreground mt-1">{card.sub}</p>
+              </motion.div>
+            );
+          })}
+        </div>
 
-            <Card className="transition-all duration-300 hover:shadow-md hover:translate-y-[-2px]">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">{t('admin.onlineUsers')}</CardTitle>
-                <Activity className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.onlineUsers}</div>
-                <p className="text-xs text-muted-foreground">
-                  {t('admin.activeNow')}
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="transition-all duration-300 hover:shadow-md hover:translate-y-[-2px]">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">{t('admin.conversations')}</CardTitle>
-                <MessageCircle className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.totalConversations}</div>
-                <p className="text-xs text-muted-foreground">
-                  {t('admin.totalChats')}
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="transition-all duration-300 hover:shadow-md hover:translate-y-[-2px]">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">{t('admin.messages')}</CardTitle>
-                <MessageSquare className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.totalMessages}</div>
-                <p className="text-xs text-muted-foreground">
-                  {t('admin.totalMessagesSent')}
-                </p>
-              </CardContent>
-            </Card>
+        {/* User Management */}
+        <div className="rounded-3xl border border-border/80 bg-card shadow-card overflow-hidden">
+          <div className="p-5 border-b border-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                <Users className="h-4.5 w-4.5 text-primary" />
+                {t('admin.userManagement')}
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">{t('admin.manageAllUsers')}</p>
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter users..."
+                className="h-9 rounded-xl ps-9 text-xs bg-surface-subtle/60 border-transparent focus-visible:border-primary/40"
+              />
+            </div>
           </div>
-        )}
 
-        {/* Users Table */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
-              {t('admin.userManagement')}
-            </CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {t('admin.manageAllUsers')}
-            </p>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              {/* Desktop Table */}
-              <table className="w-full hidden md:table">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-start p-3 text-sm font-medium">{t('admin.user')}</th>
-                    <th className="text-start p-3 text-sm font-medium">{t('admin.email')}</th>
-                    <th className="text-start p-3 text-sm font-medium">{t('admin.status')}</th>
-                    <th className="text-start p-3 text-sm font-medium">{t('admin.role')}</th>
-                    <th className="text-start p-3 text-sm font-medium">{t('admin.joined')}</th>
-                    <th className="text-start p-3 text-sm font-medium">{t('admin.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((userItem) => (
-                    <tr 
-                      key={userItem._id} 
-                      className="border-b hover:bg-accent/50 transition-all duration-200 group"
-                    >
-                      <td className="p-3">
-                        <div className="flex items-center space-x-3">
-                          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white text-xs font-medium transition-all duration-200 group-hover:scale-110">
+          <div className="overflow-x-auto">
+            <table className="w-full hidden md:table">
+              <thead>
+                <tr className="border-b border-border/60 bg-surface-subtle/40 text-xs text-muted-foreground">
+                  <th className="text-start px-5 py-3 font-semibold">{t('admin.user')}</th>
+                  <th className="text-start px-4 py-3 font-semibold">{t('admin.email')}</th>
+                  <th className="text-start px-4 py-3 font-semibold">{t('admin.status')}</th>
+                  <th className="text-start px-4 py-3 font-semibold">{t('admin.role')}</th>
+                  <th className="text-start px-4 py-3 font-semibold">{t('admin.joined')}</th>
+                  <th className="text-end px-5 py-3 font-semibold">{t('admin.actions')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/50">
+                {filteredUsers.map((userItem) => {
+                  const isSelf = userItem._id === user?._id;
+                  return (
+                    <tr key={userItem._id} className="hover:bg-accent/45 transition-colors">
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="relative w-9 h-9 rounded-full avatar-soft flex items-center justify-center text-xs font-bold">
                             {userItem.username?.charAt(0).toUpperCase()}
+                            <span
+                              className={`absolute -bottom-0.5 -end-0.5 w-2.5 h-2.5 rounded-full ${
+                                userItem.isOnline ? 'status-online' : 'status-offline'
+                              }`}
+                            />
                           </div>
-                          <span className="font-medium">{userItem.username}</span>
+                          <span className="text-sm font-semibold text-foreground">{userItem.username}</span>
                         </div>
                       </td>
-                      <td className="p-3 text-sm">{userItem.email}</td>
-                      <td className="p-3">
-                        <div className="flex items-center space-x-2">
-                          <div className={`w-2 h-2 rounded-full transition-all duration-200 ${
-                            userItem.isOnline ? 'bg-green-500 animate-pulse' : 'bg-gray-400'
-                          }`}></div>
-                          <Badge variant={
-                            userItem.isActive ? 'default' : 'destructive'
-                          } className="transition-all duration-200">
-                            {userItem.isActive ? t('admin.active') : t('admin.inactive')}
-                          </Badge>
-                        </div>
+                      <td className="px-4 py-3.5 text-xs text-muted-foreground">{userItem.email}</td>
+                      <td className="px-4 py-3.5">
+                        <Badge
+                          variant={userItem.isActive ? 'secondary' : 'destructive'}
+                          className={`rounded-full text-[11px] ${
+                            userItem.isActive ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400' : ''
+                          }`}
+                        >
+                          {userItem.isActive ? t('admin.active') : t('admin.inactive')}
+                        </Badge>
                       </td>
-                      <td className="p-3">
-                        <Badge variant={
-                          userItem.role === 'admin' ? 'default' : 'secondary'
-                        } className="flex items-center gap-1 transition-all duration-200">
+                      <td className="px-4 py-3.5">
+                        <Badge
+                          variant={userItem.role === 'admin' ? 'default' : 'outline'}
+                          className="rounded-full text-[11px] gap-1"
+                        >
                           {userItem.role === 'admin' && <Crown className="h-3 w-3" />}
                           {userItem.role}
                         </Badge>
                       </td>
-                      <td className="p-3 text-sm">
+                      <td className="px-4 py-3.5 text-xs text-muted-foreground">
                         {new Date(userItem.createdAt).toLocaleDateString()}
                       </td>
-                      <td className="p-3">
-                        <div className="flex space-x-2">
+                      <td className="px-5 py-3.5">
+                        <div className="flex justify-end gap-1.5">
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={() => handleToggleStatus(userItem._id, userItem.isActive)}
-                            disabled={actionLoading[userItem._id] || userItem._id === user?._id}
-                            className="flex items-center gap-1 transition-all duration-200"
+                            disabled={actionLoading[userItem._id] || isSelf}
+                            className="h-8 rounded-lg text-xs"
                           >
                             <Power className="h-3 w-3" />
                             {userItem.isActive ? t('admin.deactivate') : t('admin.activate')}
                           </Button>
-                          
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => handleUpdateRole(userItem._id, userItem.role)}
-                            disabled={actionLoading[userItem._id] || userItem._id === user?._id}
-                            className="flex items-center gap-1 transition-all duration-200"
+                            onClick={() => setConfirmState({ type: 'role', userItem })}
+                            disabled={actionLoading[userItem._id] || isSelf}
+                            className="h-8 rounded-lg text-xs"
                           >
                             <Shield className="h-3 w-3" />
                             {userItem.role === 'admin' ? t('admin.makeUser') : t('admin.makeAdmin')}
                           </Button>
-                          
                           <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => handleDeleteUser(userItem._id, userItem.username)}
-                            disabled={actionLoading[userItem._id] || userItem._id === user?._id}
-                            className="flex items-center gap-1 transition-all duration-200"
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => setConfirmState({ type: 'delete', userItem })}
+                            disabled={actionLoading[userItem._id] || isSelf}
+                            className="h-8 w-8 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            title={t('admin.delete')}
                           >
-                            <Trash2 className="h-3 w-3" />
-                            {t('admin.delete')}
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  );
+                })}
+              </tbody>
+            </table>
 
-              {/* Mobile Cards */}
-              <div className="md:hidden space-y-4">
-                {users.map((userItem) => (
-                  <Card 
-                    key={userItem._id} 
-                    className="transition-all duration-300 hover:shadow-md hover:border-primary/20 group"
-                  >
-                    <CardContent className="p-4">
-                      <div className="space-y-4">
-                        {/* User Info */}
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-3">
-                            <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-white font-medium transition-all duration-200 group-hover:scale-110">
-                              {userItem.username?.charAt(0).toUpperCase()}
-                            </div>
-                            <div>
-                              <div className="font-semibold">{userItem.username}</div>
-                              <div className="text-sm text-muted-foreground flex items-center gap-1">
-                                <Mail className="h-3 w-3" />
-                                {userItem.email}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="flex flex-col items-end gap-1">
-                            <Badge variant={
-                              userItem.role === 'admin' ? 'default' : 'secondary'
-                            } className="flex items-center gap-1">
-                              {userItem.role === 'admin' && <Crown className="h-3 w-3" />}
-                              {userItem.role}
-                            </Badge>
-                            <div className="flex items-center gap-2">
-                              <div className={`w-2 h-2 rounded-full ${
-                                userItem.isOnline ? 'bg-green-500 animate-pulse' : 'bg-gray-400'
-                              }`}></div>
-                              <Badge variant={
-                                userItem.isActive ? 'default' : 'destructive'
-                              } className="text-xs">
-                                {userItem.isActive ? t('admin.active') : t('admin.inactive')}
-                              </Badge>
-                            </div>
-                          </div>
+            {/* Mobile cards */}
+            <div className="md:hidden divide-y divide-border/60">
+              {filteredUsers.map((userItem) => {
+                const isSelf = userItem._id === user?._id;
+                return (
+                  <div key={userItem._id} className="p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-full avatar-soft flex items-center justify-center text-sm font-bold shrink-0">
+                          {userItem.username?.charAt(0).toUpperCase()}
                         </div>
-
-                        {/* Additional Info */}
-                        <div className="flex items-center justify-between text-sm text-muted-foreground">
-                          <div className="flex items-center gap-1">
-                            <Calendar className="h-3 w-3" />
-                            {t('admin.joined')} {new Date(userItem.createdAt).toLocaleDateString()}
-                          </div>
-                        </div>
-
-                        {/* Actions */}
-                        <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleToggleStatus(userItem._id, userItem.isActive)}
-                            disabled={actionLoading[userItem._id] || userItem._id === user?._id}
-                            className="flex items-center gap-2 flex-1 transition-all duration-200"
-                          >
-                            <Power className="h-3 w-3" />
-                            {userItem.isActive ? t('admin.deactivate') : t('admin.activate')}
-                          </Button>
-                          
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleUpdateRole(userItem._id, userItem.role)}
-                            disabled={actionLoading[userItem._id] || userItem._id === user?._id}
-                            className="flex items-center gap-2 flex-1 transition-all duration-200"
-                          >
-                            <Shield className="h-3 w-3" />
-                            {userItem.role === 'admin' ? t('admin.makeUser') : t('admin.makeAdmin')}
-                          </Button>
-                          
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => handleDeleteUser(userItem._id, userItem.username)}
-                            disabled={actionLoading[userItem._id] || userItem._id === user?._id}
-                            className="flex items-center gap-2 flex-1 transition-all duration-200"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                            {t('admin.delete')}
-                          </Button>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold truncate">{userItem.username}</p>
+                          <p className="text-xs text-muted-foreground truncate">{userItem.email}</p>
                         </div>
                       </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
+                      <Badge variant={userItem.role === 'admin' ? 'default' : 'outline'} className="rounded-full text-[10px]">
+                        {userItem.role}
+                      </Badge>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleToggleStatus(userItem._id, userItem.isActive)}
+                        disabled={actionLoading[userItem._id] || isSelf}
+                        className="flex-1 h-8 rounded-xl text-xs"
+                      >
+                        {userItem.isActive ? t('admin.deactivate') : t('admin.activate')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setConfirmState({ type: 'role', userItem })}
+                        disabled={actionLoading[userItem._id] || isSelf}
+                        className="flex-1 h-8 rounded-xl text-xs"
+                      >
+                        {userItem.role === 'admin' ? t('admin.makeUser') : t('admin.makeAdmin')}
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        onClick={() => setConfirmState({ type: 'delete', userItem })}
+                        disabled={actionLoading[userItem._id] || isSelf}
+                        className="h-8 w-8 rounded-xl text-destructive border-destructive/25"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
-            {users.length === 0 && (
-              <div className="text-center py-8">
-                <User className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <p className="text-muted-foreground">{t('admin.noUsersFound')}</p>
+            {filteredUsers.length === 0 && (
+              <div className="py-12 text-center">
+                <UserIcon className="h-10 w-10 text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm text-muted-foreground">{t('admin.noUsersFound')}</p>
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
+
+      {/* Confirmation dialog */}
+      <AlertDialog open={!!confirmState} onOpenChange={(open) => !open && setConfirmState(null)}>
+        <AlertDialogContent className="rounded-3xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmState?.type === 'delete' ? 'Delete user account?' : 'Change user role?'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmState?.type === 'delete'
+                ? t('admin.confirmDelete', { username: confirmState.userItem.username })
+                : t('admin.confirmRoleChange', {
+                    username: confirmState?.userItem.username,
+                    role: confirmState?.userItem.role === 'admin' ? 'user' : 'admin',
+                  })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-xl">{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={executeConfirm}
+              className={`rounded-xl ${
+                confirmState?.type === 'delete'
+                  ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
+                  : ''
+              }`}
+            >
+              {t('common.confirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

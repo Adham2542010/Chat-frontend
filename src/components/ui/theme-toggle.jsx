@@ -1,98 +1,57 @@
-import { Moon, Sun } from "lucide-react"
-import { useTheme } from "./theme-provider"
-import { Button } from "@/components/ui/button"
-import { useState, useEffect } from "react"
+import { Moon, Sun, Sunrise } from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+import { useTheme } from "./theme-provider";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-// Helper function to get system theme
-function getSystemEffective() {
-  if (typeof window === "undefined") return "light"
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-}
+const MODES = [
+  { id: "light", label: "Light", icon: Sun },
+  { id: "sand", label: "Sand", icon: Sunrise },
+  { id: "dark", label: "Dark", icon: Moon },
+];
 
-// Helper function to get clip keyframes for animation
-function getClipKeyframes(direction) {
-  switch (direction) {
-    case "ltr":
-      return ["inset(0 100% 0 0)", "inset(0 0 0 0)"]
-    case "rtl":
-      return ["inset(0 0 0 100%)", "inset(0 0 0 0)"]
-    case "ttb":
-      return ["inset(0 0 100% 0)", "inset(0 0 0 0)"]
-    case "btt":
-      return ["inset(100% 0 0 0)", "inset(0 0 0 0)"]
-    default:
-      return ["inset(0 100% 0 0)", "inset(0 0 0 0)"]
-  }
-}
+export function ThemeToggle({ className = "", showLabel = false }) {
+  const { resolvedTheme, setTheme } = useTheme();
+  const currentIndex = Math.max(0, MODES.findIndex((m) => m.id === resolvedTheme));
+  const current = MODES[currentIndex];
+  const next = MODES[(currentIndex + 1) % MODES.length];
+  const Icon = current.icon;
 
-export function ThemeToggle() {
-  const { theme, setTheme } = useTheme()
-  const [resolvedTheme, setResolvedTheme] = useState(theme === "system" ? getSystemEffective() : theme)
-  const [isAnimating, setIsAnimating] = useState(false)
-  const direction = "ltr"
-
-  useEffect(() => {
-    setResolvedTheme(theme === "system" ? getSystemEffective() : theme)
-  }, [theme])
-
-  const toggleTheme = async () => {
-    if (isAnimating) return
-    
-    const newTheme = theme === "light" ? "dark" : "light"
-    const newResolved = newTheme === "system" ? getSystemEffective() : newTheme
-    
-    setIsAnimating(true)
-    
-    // If View Transitions API is available, use it
-    if (document.startViewTransition) {
-      const transition = document.startViewTransition(() => {
-        document.documentElement.classList.toggle("dark", newResolved === "dark")
-      })
-      
-      const [fromClip, toClip] = getClipKeyframes(direction)
-      
-      await transition.ready
-      
-      document.documentElement.animate(
-        { clipPath: [fromClip, toClip] },
-        {
-          duration: 1000,
-          easing: "ease-in-out",
-          pseudoElement: "::view-transition-new(root)",
-        }
-      ).finished
-    } else {
-      // Fallback for browsers that don't support View Transitions
-      document.documentElement.classList.toggle("dark", newResolved === "dark")
-    }
-    
-    setTheme(newTheme)
-    setResolvedTheme(newResolved)
-    setTimeout(() => setIsAnimating(false), 400)
-  }
+  const cycleTheme = () => {
+    setTheme(next.id);
+  };
 
   return (
-    <>
-      <Button
-        variant="outline"
-        size="icon"
-        onClick={toggleTheme}
-        disabled={isAnimating}
-        className="rounded-full relative overflow-hidden"
-      >
-        <Sun className={`h-[1.2rem] w-[1.2rem] transition-all ${
-          resolvedTheme === "light" 
-            ? "rotate-0 scale-100" 
-            : "-rotate-90 scale-0"
-        }`} />
-        <Moon className={`absolute h-[1.2rem] w-[1.2rem] transition-all ${
-          resolvedTheme === "dark" 
-            ? "rotate-0 scale-100" 
-            : "rotate-90 scale-0"
-        }`} />
-        <span className="sr-only">Toggle theme</span>
-      </Button>
-      <style>{`::view-transition-old(root), ::view-transition-new(root){animation:none;mix-blend-mode:normal;}`}</style>
-    </>
-  )
+    <TooltipProvider delayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size={showLabel ? "sm" : "icon"}
+            onClick={cycleTheme}
+            className={`relative overflow-hidden rounded-xl border border-border/70 bg-card/80 hover:bg-accent text-foreground shadow-xs transition-all ${className}`}
+            aria-label={`Switch theme (current: ${current.label}, next: ${next.label})`}
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={resolvedTheme}
+                initial={{ y: 8, opacity: 0, rotate: -25 }}
+                animate={{ y: 0, opacity: 1, rotate: 0 }}
+                exit={{ y: -8, opacity: 0, rotate: 25 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                className="flex items-center gap-1.5"
+              >
+                <Icon className="h-[1.05rem] w-[1.05rem]" />
+                {showLabel && <span className="text-xs font-medium">{current.label}</span>}
+              </motion.span>
+            </AnimatePresence>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          {current.label} mode · Click for {next.label}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
 }

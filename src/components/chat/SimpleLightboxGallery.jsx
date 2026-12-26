@@ -1,161 +1,178 @@
-import React, { useMemo, memo, useState, useRef, useEffect, useCallback } from 'react';
+import React, { useMemo, memo, useState, useCallback } from 'react';
 import { toAbsoluteUrl } from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import ImagePreviewModal from './ImagePreviewModal';
-import Stack from './Stack';
+import { Maximize2 } from 'lucide-react';
 
-// Hook to detect reduced motion preference
-const useReducedMotion = () => {
-  const [reduced, setReduced] = useState(false);
-  
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReduced(mediaQuery.matches);
-    
-    const handler = (e) => setReduced(e.matches);
-    mediaQuery.addEventListener('change', handler);
-    return () => mediaQuery.removeEventListener('change', handler);
-  }, []);
-  
-  return reduced;
-};
+const ImageTile = memo(({ image, index, className = '', overlayCount = 0, onOpen }) => {
+  const [loaded, setLoaded] = useState(false);
+  const url = toAbsoluteUrl(image.attachment.fileUrl);
 
-const SimpleLightboxGallery = memo(({ images, isOwn, currentMessage, isBatch = false, onDelete, onPreviewChange }) => {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(index, e.currentTarget.getBoundingClientRect());
+      }}
+      className={`group/img relative overflow-hidden bg-surface-subtle cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${className}`}
+      aria-label={image.attachment.fileName || `View image ${index + 1}`}
+    >
+      {!loaded && <div className="absolute inset-0 animate-pulse bg-muted/70" />}
+      <img
+        src={url}
+        alt={image.attachment.fileName || 'Image attachment'}
+        className={`w-full h-full object-cover transition-all duration-300 group-hover/img:scale-[1.03] ${
+          loaded ? 'opacity-100' : 'opacity-0'
+        }`}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+      />
+
+      {/* Subtle hover affordance */}
+      {overlayCount === 0 && (
+        <div className="pointer-events-none absolute inset-0 bg-black/0 group-hover/img:bg-black/15 transition-colors flex items-end justify-end p-2">
+          <span className="opacity-0 group-hover/img:opacity-100 transition-opacity rounded-full bg-black/55 backdrop-blur-sm text-white p-1.5 shadow-sm">
+            <Maximize2 className="h-3.5 w-3.5" />
+          </span>
+        </div>
+      )}
+
+      {/* +N remaining count badge on 4th tile */}
+      {overlayCount > 0 && (
+        <div className="absolute inset-0 bg-black/55 backdrop-blur-[2px] flex items-center justify-center">
+          <span className="text-white text-xl font-bold tracking-tight">+{overlayCount}</span>
+        </div>
+      )}
+    </button>
+  );
+});
+
+ImageTile.displayName = 'ImageTile';
+
+const SimpleLightboxGallery = memo(({ images, isBatch = false, onDelete, onPreviewChange }) => {
   const { user } = useAuth();
   const currentUserId = user?.id || user?._id;
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0);
   const [sourceRect, setSourceRect] = useState(null);
-  const imageRef = useRef(null);
-  const stackRef = useRef(null);
-  
-  // Performance optimizations
-  const prefersReducedMotion = useReducedMotion();
-  
-  // Responsive size for stack
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 640);
-  
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 640);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  const [singleLoaded, setSingleLoaded] = useState(false);
 
-  // Notify parent when preview state changes
-  const handlePreviewOpen = (index, rect) => {
-    setSourceRect(rect);
-    setPreviewIndex(index);
-    setPreviewOpen(true);
-    onPreviewChange?.(true);
-  };
-
-  const handlePreviewClose = () => {
-    setPreviewOpen(false);
-    onPreviewChange?.(false);
-  };
-
-  // All valid images for the preview
   const validImages = useMemo(() => {
-    return images.filter(img => 
-      img && 
-      img.attachment && 
-      img.attachment.fileType === 'image' &&
-      img.attachment.fileUrl
+    return (images || []).filter(
+      (img) => img && img.attachment && img.attachment.fileType === 'image' && img.attachment.fileUrl
     );
   }, [images]);
 
+  const handleOpen = useCallback(
+    (index, rect) => {
+      setSourceRect(rect || null);
+      setPreviewIndex(index);
+      setPreviewOpen(true);
+      onPreviewChange?.(true);
+    },
+    [onPreviewChange]
+  );
+
+  const handleClose = useCallback(() => {
+    setPreviewOpen(false);
+    onPreviewChange?.(false);
+  }, [onPreviewChange]);
+
   if (validImages.length === 0) return null;
 
-  // Capture source element position for animation
-  const handleClick = (index, event) => {
-    let rect = null;
-    
-    // Get the clicked element's bounding rect
-    if (event?.currentTarget) {
-      rect = event.currentTarget.getBoundingClientRect();
-    } else if (imageRef.current) {
-      rect = imageRef.current.getBoundingClientRect();
-    } else if (stackRef.current) {
-      rect = stackRef.current.getBoundingClientRect();
-    }
-    
-    handlePreviewOpen(index, rect);
-  };
+  const count = validImages.length;
 
-  // Convert images to Stack format
-  const stackImages = useMemo(() => {
-    return validImages.map((img, index) => ({
-      id: img._id || img.id || index,
-      img: toAbsoluteUrl(img.attachment.fileUrl)
-    }));
-  }, [validImages]);
-
-  // Render Stack for batched images (2+ images)
-  const renderStackBatch = () => {
-    // Responsive sizes: smaller on mobile, larger on desktop
-    const stackMaxSize = isMobile 
-      ? { width: 120, height: 160 } 
-      : { width: 180, height: 240 };
-    
-    return (
-      <div ref={stackRef} className={`relative ${isOwn ? 'pl-2 sm:pl-4' : 'pr-2 sm:pr-4'}`}>
-        <Stack
-          randomRotation={true}
-          sensitivity={isMobile ? 80 : 120}
-          sendToBackOnClick={true}
-          maxSize={stackMaxSize}
-          cardsData={stackImages}
-          onImageClick={(index) => {
-            const rect = stackRef.current?.getBoundingClientRect();
-            handlePreviewOpen(index, rect);
-          }}
-        />
-      </div>
-    );
-  };
-
-  // Handle close - modal handles its own animation, we just need to sync visibility
-  const handleClose = () => {
-    // Modal already animated back to thumbnail position
-    // Just close and show thumbnail
-    handlePreviewClose();
-  };
-
-  // Render single image
-  const renderSingleImage = () => {
+  // Single image layout
+  if (!isBatch || count === 1) {
     const image = validImages[0];
+    const url = toAbsoluteUrl(image.attachment.fileUrl);
     return (
-      <div 
-        ref={imageRef}
-        className={`rounded-2xl overflow-hidden cursor-pointer w-full shadow-lg ${
-          prefersReducedMotion ? '' : 'active:scale-[0.98] transition-transform duration-150'
-        }`}
-        style={{ opacity: previewOpen ? 0 : 1 }}
-        onClick={(e) => handleClick(0, e)}
-      >
-        <img
-          src={toAbsoluteUrl(image.attachment.fileUrl)}
-          alt={image.attachment.fileName || 'Image'}
-          className="w-full h-auto object-cover"
-          loading="lazy"
-          decoding="async"
-          onError={(e) => {
-            e.target.style.backgroundColor = '#f8fafc';
+      <>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleOpen(0, e.currentTarget.getBoundingClientRect());
           }}
-        />
-      </div>
-    );
-  };
+          className="group/img relative block w-full max-w-[280px] sm:max-w-[320px] rounded-2xl overflow-hidden border border-border/50 bg-surface-subtle shadow-soft cursor-pointer active:scale-[0.985] transition-transform"
+          aria-label={image.attachment.fileName || 'View image'}
+        >
+          {!singleLoaded && <div className="w-60 h-44 animate-pulse bg-muted/70" />}
+          <img
+            src={url}
+            alt={image.attachment.fileName || 'Image'}
+            className={`w-full max-h-[340px] object-cover transition-all duration-300 group-hover/img:scale-[1.02] ${
+              singleLoaded ? 'opacity-100' : 'opacity-0 absolute inset-0'
+            }`}
+            loading="lazy"
+            decoding="async"
+            onLoad={() => setSingleLoaded(true)}
+          />
+          <div className="pointer-events-none absolute inset-0 bg-black/0 group-hover/img:bg-black/15 transition-colors flex items-end justify-end p-2.5">
+            <span className="opacity-0 group-hover/img:opacity-100 transition-opacity rounded-full bg-black/55 backdrop-blur-sm text-white p-1.5 shadow-sm">
+              <Maximize2 className="h-3.5 w-3.5" />
+            </span>
+          </div>
+        </button>
 
-  // Container fits parent - no fixed width, just 100%
+        <ImagePreviewModal
+          images={validImages}
+          initialIndex={previewIndex}
+          isOpen={previewOpen}
+          onClose={handleClose}
+          onDelete={onDelete}
+          currentUserId={currentUserId}
+          sourceRect={sourceRect}
+        />
+      </>
+    );
+  }
+
+  // Multi-image responsive collage (2, 3, 4, or 5+)
+  const visibleImages = validImages.slice(0, 4);
+  const extraCount = count > 4 ? count - 4 : 0;
+
   return (
     <>
-      <div className="w-full">
-        {/* Visible content - Stack for batch (2+), single image for individual */}
-        {isBatch && validImages.length > 1 ? renderStackBatch() : renderSingleImage()}
+      <div className="w-[250px] sm:w-[300px] rounded-2xl overflow-hidden border border-border/50 bg-card shadow-soft">
+        {count === 2 && (
+          <div className="grid grid-cols-2 gap-0.5 h-[180px] sm:h-[200px]">
+            {visibleImages.map((img, idx) => (
+              <ImageTile key={img._id || idx} image={img} index={idx} onOpen={handleOpen} />
+            ))}
+          </div>
+        )}
+
+        {count === 3 && (
+          <div className="grid grid-cols-2 grid-rows-2 gap-0.5 h-[220px] sm:h-[250px]">
+            <ImageTile
+              image={visibleImages[0]}
+              index={0}
+              className="row-span-2"
+              onOpen={handleOpen}
+            />
+            <ImageTile image={visibleImages[1]} index={1} onOpen={handleOpen} />
+            <ImageTile image={visibleImages[2]} index={2} onOpen={handleOpen} />
+          </div>
+        )}
+
+        {count >= 4 && (
+          <div className="grid grid-cols-2 grid-rows-2 gap-0.5 h-[230px] sm:h-[260px]">
+            {visibleImages.map((img, idx) => (
+              <ImageTile
+                key={img._id || idx}
+                image={img}
+                index={idx}
+                overlayCount={idx === 3 ? extraCount : 0}
+                onOpen={handleOpen}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Premium Cinematic Image Preview Modal with expand/collapse animation */}
       <ImagePreviewModal
         images={validImages}
         initialIndex={previewIndex}

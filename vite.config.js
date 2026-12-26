@@ -72,6 +72,7 @@ export default defineConfig({
       'motion',
       'axios',
       'socket.io-client',
+      'shaders/react',
     ],
     exclude: [
       'lightgallery',

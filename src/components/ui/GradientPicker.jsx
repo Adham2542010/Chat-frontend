@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Check, ChevronDown, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -26,11 +26,14 @@ const GradientPicker = ({ startColor, endColor, opacity = 80, onChange, classNam
     const [localEnd, setLocalEnd] = useState(endColor || '#06b6d4');
     const [localOpacity, setLocalOpacity] = useState(opacity);
 
-    useEffect(() => {
-        setLocalStart(startColor || '#3b82f6');
-        setLocalEnd(endColor || '#06b6d4');
-        setLocalOpacity(opacity ?? 80);
-    }, [startColor, endColor, opacity]);
+    // Sync local state when the external props change (adjust state during render)
+    const [prevProps, setPrevProps] = useState({ startColor, endColor, opacity });
+    if (prevProps.startColor !== startColor || prevProps.endColor !== endColor || prevProps.opacity !== opacity) {
+      setPrevProps({ startColor, endColor, opacity });
+      setLocalStart(startColor || '#3b82f6');
+      setLocalEnd(endColor || '#06b6d4');
+      setLocalOpacity(opacity ?? 80);
+    }
 
     const handleColorChange = (type, value) => {
         if (type === 'start') {

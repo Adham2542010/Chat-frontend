@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Crown, Users, Sparkles, Unlock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-
-const DECORATION_BASE = 'https://img.avatardecoration.com/decorations/';
+import { getDecorationUrl } from '@/services/api';
 
 const TierUpCelebration = ({ isOpen, onClose, newTier, friendsCount, wonDecorations = [] }) => {
   const [showContent, setShowContent] = useState(false);
@@ -12,8 +11,6 @@ const TierUpCelebration = ({ isOpen, onClose, newTier, friendsCount, wonDecorati
     if (isOpen) {
       const timer = setTimeout(() => setShowContent(true), 300);
       return () => clearTimeout(timer);
-    } else {
-      setShowContent(false);
     }
   }, [isOpen]);
 
@@ -165,7 +162,7 @@ const TierUpCelebration = ({ isOpen, onClose, newTier, friendsCount, wonDecorati
                           >
                             <div className="relative w-10 h-10">
                               <img
-                                src={`${DECORATION_BASE}${decorationId}.png`}
+                                src={getDecorationUrl(decorationId)}
                                 alt={formatName(decorationId)}
                                 className="w-full h-full object-contain"
                               />

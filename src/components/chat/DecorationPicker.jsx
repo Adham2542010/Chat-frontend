@@ -3,10 +3,9 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Check, Search, X, Shuffle, Save, Lock } from 'lucide-react';
-import { toAbsoluteUrl } from '@/services/api';
+import { toAbsoluteUrl, getDecorationUrl, loadedDecorationCache } from '@/services/api';
 
-// Simple in-memory cache
-const loadedCache = new Set();
+const loadedCache = loadedDecorationCache;
 
 // All decoration IDs from the decorations folder
 const ALL_DECORATION_IDS = [
@@ -350,7 +349,7 @@ const CATEGORY_LIST = ['Mine', 'All', ...Object.keys(CATEGORIES)];
 const formatName = (id) =>
   id.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
-const getDecorationSrc = (id) => `https://res.cloudinary.com/dblxnlpnw/image/upload/v1764624758/${id}.png`;
+const getDecorationSrc = (id) => getDecorationUrl(id, 96);
 
 // Build decorations list
 const DECORATIONS = [
@@ -369,21 +368,20 @@ const DecorationItem = memo(({ decoration, selected, onSelect, userProfilePic, u
 
   // Lazy load with IntersectionObserver
   useEffect(() => {
-    if (!decoration.src || loadedCache.has(decoration.src)) {
-      setIsVisible(true);
-      return;
-    }
+    if (!decoration.src || loadedCache.has(decoration.src)) return;
 
     // Reset visibility when decoration changes
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- resetting visibility when the decoration prop changes
     setIsVisible(false);
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) {
           setIsVisible(true);
+          observer.disconnect();
         }
       },
-      { rootMargin: '200px', threshold: 0 }
+      { rootMargin: '60px', threshold: 0 }
     );
 
     if (containerRef.current) {
@@ -527,6 +525,7 @@ const DecorationPicker = ({ open, onOpenChange, currentDecoration, onSelect, use
 
   // Reset on close
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing the pending selection when the modal closes
     if (!open) setPendingSelection(null);
   }, [open]);
 

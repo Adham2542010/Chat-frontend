@@ -26,14 +26,90 @@ export const toAbsoluteUrl = (path) => {
   return path.startsWith('http') ? path : `${API_ORIGIN}${path}`;
 };
 
-// Convert avatar decoration ID to Cloudinary URL
-export const getDecorationUrl = (decorationId) => {
-  if (!decorationId) return null;
-  if (typeof decorationId !== 'string') return null;
-  // If already a full URL, return as-is
-  if (decorationId.startsWith('http')) return decorationId;
-  // Otherwise serve from Cloudinary
-  return `https://res.cloudinary.com/dblxnlpnw/image/upload/v1764624758/${decorationId}.png`;
+// Shared in-memory cache of loaded decoration URLs
+export const loadedDecorationCache = new Set();
+
+// Avatar decoration images always come from Cloudinary.
+// The stored value can be an id ("glitch") or a full URL. We build the Cloudinary
+// URL from it and ask for only the pixels we show (f_avif, q_auto, w_<width>, c_limit).
+// Decorations can be animated and have transparency, so we request WebP at the
+// displayed size (keeps alpha/animation; avoids the black-background issue f_avif caused). Every view shares one cached URL.
+const DECORATION_CLOUD_ROOT = 'https://res.cloudinary.com/dblxnlpnw/image/upload';
+const DECORATION_VERSION = 'v1764624758';
+
+const decorationIdFromValue = (value) => {
+  const clean = value.split('?')[0].split('#')[0];
+  const name = clean.split('/').pop() || '';
+  const id = name.replace(/\.(png|webp|avif|gif|jpe?g|svg)$/i, '');
+  return id || null;
+};
+
+export const getDecorationUrl = (decorationValue, width = 160) => {
+  if (!decorationValue || typeof decorationValue !== 'string') return null;
+  const value = decorationValue.trim();
+  if (!value) return null;
+
+  // WebP preserves transparency + animation. (f_avif was breaking alpha on some decorations.)
+  const transform = `f_webp,q_auto,w_${width},c_limit`;
+  const id = decorationIdFromValue(value);
+
+  // Always resolve to a Cloudinary URL (even when running locally) so every
+  // environment uses the same hosted decoration assets.
+  if (/^https?:\/\//i.test(value)) {
+    // A full URL is stored. If it points to our Cloudinary folder, rebuild it with
+    // the fast transform and keep the URL's own version, if any.
+    if (value.includes('/image/upload/') && id) {
+      const root = value.split('/image/upload/')[0];
+      const version = value.match(/\/image\/upload\/(?:[^/]*\/)?(v\d+)\//);
+      const versionPart = version ? `${version[1]}/` : `${DECORATION_VERSION}/`;
+      return `${root}/image/upload/${transform}/${versionPart}${id}.png`;
+    }
+    // Non-Cloudinary URL: prefer the Cloudinary asset when we can extract an id.
+    if (id) return `${DECORATION_CLOUD_ROOT}/${transform}/${DECORATION_VERSION}/${id}.png`;
+    return value;
+  }
+
+  if (!id) return null;
+  return `${DECORATION_CLOUD_ROOT}/${transform}/${DECORATION_VERSION}/${id}.png`;
+};
+
+// Warm the browser cache before a decoration is drawn (for example, before a
+// dialog or a message list appears). Each URL is requested only once.
+const decorationPreloads = new Map();
+
+export const preloadDecoration = (decorationValue, width = 160) => {
+  const url = getDecorationUrl(decorationValue, width);
+  if (!url) return Promise.resolve(null);
+  if (decorationPreloads.has(url)) return decorationPreloads.get(url);
+
+  const promise = new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      loadedDecorationCache.add(url);
+      if (img.decode) {
+        img.decode().then(() => resolve(img), () => resolve(img));
+      } else {
+        resolve(img);
+      }
+    };
+    img.onerror = () => {
+      decorationPreloads.delete(url);
+      resolve(null);
+    };
+    img.src = url;
+  });
+
+  decorationPreloads.set(url, promise);
+  return promise;
+};
+
+export const preloadDecorations = (values, width = 160) => {
+  if (!values) return;
+  const unique = new Set(values);
+  unique.forEach((value) => {
+    if (value) preloadDecoration(value, width);
+  });
 };
 
 // Simple in-memory cache for GET requests
@@ -88,29 +164,11 @@ const isRetryableError = (error) => {
   return status === 429 || status === 503 || status === 502 || status === 504 || status >= 500;
 };
 
-// Retry wrapper for API calls
-const withRetry = async (requestFn, retries = MAX_RETRIES) => {
-  let lastError;
-  
-  for (let i = 0; i <= retries; i++) {
-    try {
-      return await requestFn();
-    } catch (error) {
-      lastError = error;
-      
-      // Don't retry if it's not a retryable error or we've exhausted retries
-      if (!isRetryableError(error) || i === retries) {
-        throw error;
-      }
-      
-      // Wait before retrying with exponential backoff
-      const delay = getRetryDelay(i);
-      console.log(`🔄 Retrying request in ${delay}ms (attempt ${i + 1}/${retries})`);
-      await new Promise(resolve => setTimeout(resolve, delay));
-    }
-  }
-  
-  throw lastError;
+// Only retry idempotent requests. Retrying POST/PATCH/DELETE can duplicate
+// writes (e.g. sending the same message twice) when the first response is lost.
+const isRetryableMethod = (method) => {
+  if (!method) return true;
+  return ['get', 'head', 'options'].includes(method.toLowerCase());
 };
 
 // Add token to requests automatically
@@ -161,8 +219,8 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // Automatic retry for retryable errors
-    if (config && isRetryableError(error)) {
+    // Automatic retry for retryable errors (idempotent requests only)
+    if (config && isRetryableMethod(config.method) && isRetryableError(error)) {
       config._retryCount = config._retryCount || 0;
       
       if (config._retryCount < MAX_RETRIES) {

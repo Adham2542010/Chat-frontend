@@ -1,30 +1,8 @@
 import { motion, useMotionValue, useTransform, useReducedMotion } from 'motion/react';
 import { useState, useRef, useEffect } from 'react';
 import './Stack.css';
+import { useIsLowEndDevice } from '@/hooks/useDeviceFeatures';
 
-// Hook to detect low-end device
-const useIsLowEndDevice = () => {
-  const [isLowEnd, setIsLowEnd] = useState(false);
-  
-  useEffect(() => {
-    // Check for low-end device indicators
-    const checkDevice = () => {
-      // Check hardware concurrency (CPU cores)
-      const cores = navigator.hardwareConcurrency || 4;
-      // Check device memory (in GB)
-      const memory = navigator.deviceMemory || 4;
-      // Check if it's a mobile device
-      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-      
-      // Consider low-end if: less than 4 cores, less than 4GB RAM, or old mobile
-      setIsLowEnd(cores < 4 || memory < 4 || (isMobile && cores < 6));
-    };
-    
-    checkDevice();
-  }, []);
-  
-  return isLowEnd;
-};
 
 function CardRotate({ children, onSendToBack, sensitivity, onImageClick, reduceMotion = false }) {
   const x = useMotionValue(0);

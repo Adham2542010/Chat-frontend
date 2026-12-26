@@ -43,6 +43,7 @@ const SongPreviewModal = ({ open, onOpenChange, song, onOpen }) => {
   useEffect(() => {
     if (open && song?.id) {
       if (onOpen) onOpen();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loading state must start while the preview fetch is in flight
       setLoadingPreview(true);
       fetchFreshPreviewUrl(song.id).then(url => {
         setFreshPreviewUrl(url);
@@ -114,6 +115,7 @@ const SongPreviewModal = ({ open, onOpenChange, song, onOpen }) => {
         audioRef.current.pause();
         audioRef.current.currentTime = 0;
       }
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resetting playback state when the modal closes
       setIsPlaying(false);
       setCurrentTime(0);
     }

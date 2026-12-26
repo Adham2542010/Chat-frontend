@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, TrendingDown, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-
-const DECORATION_BASE = 'https://img.avatardecoration.com/decorations/';
+import { getDecorationUrl } from '@/services/api';
 
 const TierDownModal = ({ isOpen, onClose, lostTier, lostDecorations = [] }) => {
   const [showContent, setShowContent] = useState(false);
@@ -12,8 +11,6 @@ const TierDownModal = ({ isOpen, onClose, lostTier, lostDecorations = [] }) => {
     if (isOpen) {
       const timer = setTimeout(() => setShowContent(true), 300);
       return () => clearTimeout(timer);
-    } else {
-      setShowContent(false);
     }
   }, [isOpen]);
 
@@ -109,7 +106,7 @@ const TierDownModal = ({ isOpen, onClose, lostTier, lostDecorations = [] }) => {
                         >
                           <div className="relative w-12 h-12">
                             <img
-                              src={`${DECORATION_BASE}${decorationId}.png`}
+                              src={getDecorationUrl(decorationId)}
                               alt={formatName(decorationId)}
                               className="w-full h-full object-contain opacity-40 grayscale"
                             />

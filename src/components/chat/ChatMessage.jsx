@@ -27,14 +27,14 @@ const MessageAvatar = memo(({ user, size = 'sm' }) => {
   const initial = (user.displayName?.charAt(0) || user.username?.charAt(0) || 'U').toUpperCase();
   
   const sizeClasses = {
-    sm: 'w-7 h-7',
-    md: 'w-9 h-9',
+    sm: 'w-12 h-12',
+    md: 'w-14 h-14',
   };
   
   return (
-    <div className="relative flex-shrink-0">
+    <div className={`relative flex-shrink-0 ${sizeClasses[size]}`}>
       {hasDecoration && (
-        <AvatarDecoration decorationId={user.avatarDecoration} size="sm" />
+        <AvatarDecoration decorationId={user.avatarDecoration} />
       )}
       <div className={`${sizeClasses[size]} rounded-full overflow-hidden bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center`}>
         {profilePicUrl ? (
@@ -46,7 +46,7 @@ const MessageAvatar = memo(({ user, size = 'sm' }) => {
             decoding="async"
           />
         ) : (
-          <span className="text-xs font-semibold text-primary">{initial}</span>
+          <span className={`${size === 'md' ? 'text-base' : 'text-sm'} font-semibold text-primary`}>{initial}</span>
         )}
       </div>
     </div>
@@ -203,10 +203,10 @@ const ChatMessage = memo(({
   const senderUser = typeof sender === 'object' ? sender : null;
 
   return (
-    <div className={`flex ${isOwn ? 'justify-end' : 'justify-start'} group items-end gap-2`}>
-      {/* Avatar for other user's messages - positioned at bottom left */}
+    <div className={`flex ${isOwn ? 'justify-end' : 'justify-start'} group items-start gap-2`}>
+      {/* Avatar for other user's messages - positioned at top left */}
       {!isOwn && senderUser && (
-        <div className="flex-shrink-0 mb-1">
+        <div className="flex-shrink-0">
           <MessageAvatar user={senderUser} size="sm" />
         </div>
       )}
@@ -370,9 +370,9 @@ const ChatMessage = memo(({
         </div>
       </div>
       
-      {/* Avatar for own messages - positioned at bottom right */}
+      {/* Avatar for own messages - positioned at top right */}
       {isOwn && currentUser && (
-        <div className="flex-shrink-0 mb-1">
+        <div className="flex-shrink-0">
           <MessageAvatar user={currentUser} size="sm" />
         </div>
       )}

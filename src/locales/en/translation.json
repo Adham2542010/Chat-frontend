@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "ChatApp"
+    "name": "Pulse"
   },
   "nav": {
     "chats": "Chats",
@@ -89,11 +89,23 @@
     "noBlockedUsers": "No blocked users",
     "unblock": "Unblock",
     "back": "Back",
-    "theme": "Theme",
-    "themeDesc": "Light or dark mode",
-    "colorTheme": "Color Theme",
-    "colorThemeDesc": "Pick your accent color",
+    "theme": "Appearance Mode",
+    "themeDesc": "Choose your reading atmosphere",
+    "modes": {
+      "light": "Light",
+      "sand": "Sand",
+      "dark": "Midnight",
+      "system": "System"
+    },
+    "colorTheme": "Accent Palette",
+    "colorThemeDesc": "Harmonized colors for bubbles and controls",
     "colors": {
+      "indigo": "Indigo",
+      "ocean": "Ocean",
+      "emerald": "Emerald",
+      "violet": "Violet",
+      "coral": "Coral",
+      "amber": "Amber",
       "blue": "Blue",
       "purple": "Purple",
       "rose": "Rose",
@@ -143,7 +155,18 @@
     "play": "Play",
     "pause": "Pause",
     "discard": "Discard",
-    "recording": "Recording..."
+    "recording": "Recording...",
+    "preview": "Voice message preview",
+    "preparing": "Preparing recording...",
+    "sending": "Sending...",
+    "errors": {
+      "mic-denied": "Microphone access was blocked. Allow microphone access in your browser and try again.",
+      "mic-not-found": "No microphone was found. Connect one and try again.",
+      "unsupported": "Voice recording isn't supported in this browser.",
+      "record-failed": "Recording failed. Please try again.",
+      "playback": "Couldn't play this recording.",
+      "upload": "Couldn't send the voice message. Check your connection and try again."
+    }
   },
   "chat": {
     "chats": "Chats",
@@ -190,6 +213,7 @@
     "noMessagesStart": "No messages yet. Start the conversation!",
     "messageBlocked": "You have blocked this user",
     "blockedByUser": "This user has blocked you",
+    "mustBeFriends": "You can only message friends. Add them as a friend to continue chatting.",
     "members": "Members",
     "admin": "Admin",
     "makeAdmin": "Make Admin",

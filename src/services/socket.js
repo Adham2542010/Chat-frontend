@@ -51,7 +51,7 @@ class SocketService {
       this.socket.disconnect();
     }
 
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       console.log('🔌 Connecting socket to:', SOCKET_HTTP_URL);
     }
     
@@ -76,43 +76,28 @@ class SocketService {
 
     this.socket.on('connect', () => {
       this.reconnectAttempts = 0;
-      if (process.env.NODE_ENV === 'development') {
+      if (import.meta.env.DEV) {
         console.log('✅ Connected to server via Socket.IO');
       }
     });
     
     this.socket.on('connect_error', (err) => {
-      this.reconnectAttempts++;
-      if (process.env.NODE_ENV === 'development') {
+      // Reconnection is handled by Socket.IO's built-in manager
+      // (reconnection + exponential backoff configured above).
+      if (import.meta.env.DEV) {
         console.error('❌ Socket connection error:', err.message);
-      }
-      
-      // Exponential backoff for reconnection
-      if (this.reconnectAttempts < this.maxReconnectAttempts) {
-        const delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts), 30000);
-        setTimeout(() => {
-          if (!this.socket?.connected) {
-            this.socket?.connect();
-          }
-        }, delay);
       }
     });
 
     this.socket.on('disconnect', (reason) => {
-      if (process.env.NODE_ENV === 'development') {
+      if (import.meta.env.DEV) {
         console.log('Disconnected from server:', reason);
-      }
-      
-      // Auto-reconnect for certain disconnect reasons
-      if (reason === 'io server disconnect') {
-        // Server initiated disconnect, try to reconnect
-        setTimeout(() => this.socket?.connect(), 1000);
       }
     });
 
-    // Handle reconnection
-    this.socket.on('reconnect', (attemptNumber) => {
-      if (process.env.NODE_ENV === 'development') {
+    // Handle reconnection (manager event)
+    this.socket.io.on('reconnect', (attemptNumber) => {
+      if (import.meta.env.DEV) {
         console.log('🔄 Reconnected after', attemptNumber, 'attempts');
       }
       this.reconnectAttempts = 0;

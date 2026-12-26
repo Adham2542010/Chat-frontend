@@ -1,67 +1,64 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import { useToast } from '@/components/ui/toast';
 import api from '@/services/api';
+import { Paperclip, UploadCloud, X, FileText, Music, Video } from 'lucide-react';
+
+const formatFileSize = (bytes) => {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+};
 
 const FileUpload = ({ conversationId, onFileSent }) => {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [uploadMode, setUploadMode] = useState('single');
+  const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef(null);
   const uploadInProgressRef = useRef(false);
 
-  const handleFileSelect = (event) => {
-    if (uploadInProgressRef.current) {
-      console.log('⚠️ Upload already in progress, ignoring new file selection');
-      return;
-    }
-
-    const files = Array.from(event.target.files);
-    
+  const processFiles = (rawFiles) => {
+    if (uploadInProgressRef.current) return;
+    const files = Array.from(rawFiles || []);
     if (files.length === 0) return;
 
-    // Reset file input immediately to prevent duplicate processing
-    event.target.value = '';
-
-    // Check for duplicate files in current selection
-    const uniqueFiles = files.filter((file, index, self) => 
-      index === self.findIndex(f => 
-        f.name === file.name && 
-        f.size === file.size && 
-        f.type === file.type
-      )
+    const uniqueFiles = files.filter(
+      (file, index, self) =>
+        index ===
+        self.findIndex((f) => f.name === file.name && f.size === file.size && f.type === file.type)
     );
 
-    if (uniqueFiles.length !== files.length) {
-      console.log('⚠️ Removed duplicate files from selection');
-    }
-
-    // Determine upload mode based on file count and types
     const hasMultipleFiles = uniqueFiles.length > 1;
-    const hasNonImageFiles = uniqueFiles.some(file => !file.type.startsWith('image/'));
-    
+    const hasNonImageFiles = uniqueFiles.some((file) => !file.type.startsWith('image/'));
     if (hasMultipleFiles && hasNonImageFiles) {
-      alert('For multiple file uploads, please select only image files. For other file types, upload one at a time.');
+      toast('Select only images when uploading multiple files', { variant: 'error' });
       return;
     }
 
-    // Set upload mode
-    setUploadMode(hasMultipleFiles ? 'multiple' : 'single');
-
-    // Check file sizes
-    const oversizedFiles = uniqueFiles.filter(file => file.size > 10 * 1024 * 1024);
+    const oversizedFiles = uniqueFiles.filter((file) => file.size > 10 * 1024 * 1024);
     if (oversizedFiles.length > 0) {
-      alert('Some files exceed 10MB limit. Please select smaller files.');
+      toast('Some files exceed the 10MB limit', { variant: 'error' });
       return;
     }
 
-    // Limit to 10 files for multiple uploads
+    setUploadMode(hasMultipleFiles ? 'multiple' : 'single');
     if (hasMultipleFiles && uniqueFiles.length > 10) {
-      alert('Maximum 10 files allowed for multiple upload');
+      toast('Maximum 10 images per batch', { variant: 'info' });
       setSelectedFiles(uniqueFiles.slice(0, 10));
     } else {
       setSelectedFiles(uniqueFiles);
@@ -69,93 +66,57 @@ const FileUpload = ({ conversationId, onFileSent }) => {
   };
 
   const handleUpload = async () => {
-    if (uploadInProgressRef.current) {
-      console.log('⚠️ Upload already in progress');
-      return;
-    }
-
-    if (selectedFiles.length === 0 || !conversationId) return;
+    if (uploadInProgressRef.current || selectedFiles.length === 0 || !conversationId) return;
 
     uploadInProgressRef.current = true;
     setUploading(true);
 
     try {
-      console.log('🚀 Starting upload for conversation:', conversationId);
-      console.log('📁 Files to upload:', selectedFiles.map(f => ({ 
-        name: f.name, 
-        type: f.type, 
-        size: f.size 
-      })));
-
-      // Generate batchId for multiple image uploads
-      const isMultipleImages = selectedFiles.length > 1 && selectedFiles.every(f => f.type.startsWith('image/'));
-      const batchId = isMultipleImages ? `batch-${Date.now()}-${Math.random().toString(36).substr(2, 9)}` : null;
+      const isMultipleImages =
+        selectedFiles.length > 1 && selectedFiles.every((f) => f.type.startsWith('image/'));
+      const batchId = isMultipleImages
+        ? `batch-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`
+        : null;
       const batchTotal = isMultipleImages ? selectedFiles.length : null;
-
-      // Upload files sequentially to prevent race conditions
       const uploadedMessages = [];
-      
+
       for (let i = 0; i < selectedFiles.length; i++) {
         const file = selectedFiles[i];
-        console.log(`📤 Uploading file ${i + 1}/${selectedFiles.length}:`, file.name);
-
         const formData = new FormData();
         formData.append('file', file);
         formData.append('conversationId', conversationId);
-        
-        // Add batch info for multiple images
         if (batchId) {
           formData.append('batchId', batchId);
           formData.append('batchIndex', i.toString());
           formData.append('batchTotal', batchTotal.toString());
         }
-
         try {
           const response = await api.post('/upload/messages', formData, {
-            headers: {
-              'Content-Type': 'multipart/form-data',
-            },
-            timeout: 30000 // 30 second timeout
+            headers: { 'Content-Type': 'multipart/form-data' },
+            timeout: 30000,
           });
-          
-          console.log(`✅ Upload successful for ${file.name}:`, response.data._id);
           uploadedMessages.push(response.data);
-          
-          // Small delay between uploads to prevent backend overload
           if (i < selectedFiles.length - 1) {
-            await new Promise(resolve => setTimeout(resolve, 100));
+            await new Promise((r) => setTimeout(r, 80));
           }
-          
         } catch (fileError) {
-          const status = fileError?.response?.status;
-          const serverMsg = fileError?.response?.data?.message;
-          if (status === 403) {
-            alert("You can’t message this user");
-            // Stop processing more files on 403
+          if (fileError?.response?.status === 403) {
+            toast("You can't message this user", { variant: 'error' });
             break;
           }
-          console.error(`❌ Upload failed for ${file.name}:`, fileError.response?.data);
-          // Continue with other files even if one fails
+          toast(`Failed to upload ${file.name}`, { variant: 'error' });
         }
       }
 
-      console.log('🎉 All uploads completed. Total successful:', uploadedMessages.length);
-      
-      // Call onFileSent for each successfully uploaded message
-      uploadedMessages.forEach(message => {
-        if (message && message._id) {
-          onFileSent(message);
-        }
+      uploadedMessages.forEach((msg) => {
+        if (msg && msg._id) onFileSent(msg);
       });
-      
-      // Reset state
+
       setIsOpen(false);
       setSelectedFiles([]);
       setUploadMode('single');
-      
     } catch (error) {
-      console.error('💥 Error in upload process:', error);
-      alert('Failed to upload files: ' + (error.response?.data?.message || error.message));
+      toast(error.response?.data?.message || 'Upload failed', { variant: 'error' });
     } finally {
       setUploading(false);
       uploadInProgressRef.current = false;
@@ -163,229 +124,199 @@ const FileUpload = ({ conversationId, onFileSent }) => {
   };
 
   const removeFile = (index) => {
-    setSelectedFiles(prev => {
-      const newFiles = prev.filter((_, i) => i !== index);
-      if (newFiles.length <= 1) {
-        setUploadMode('single');
-      }
-      return newFiles;
+    setSelectedFiles((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      if (next.length <= 1) setUploadMode('single');
+      return next;
     });
   };
 
-  const getFileIcon = (file) => {
-    if (file.type.startsWith('image/')) return '🖼️';
-    if (file.type.startsWith('audio/')) return '🎵';
-    if (file.type.startsWith('video/')) return '🎥';
-    if (file.type === 'application/pdf') return '📄';
-    if (file.type.includes('word') || file.type.includes('document')) return '📝';
-    if (file.type.includes('excel') || file.type.includes('spreadsheet')) return '📊';
-    if (file.type.includes('powerpoint') || file.type.includes('presentation')) return '📑';
-    return '📎';
+  const handleClose = () => {
+    if (uploadInProgressRef.current) return;
+    setIsOpen(false);
+    setSelectedFiles([]);
+    setUploadMode('single');
+    setIsDragging(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const formatFileSize = (bytes) => {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
-
-  const getAcceptString = () => {
-    return "image/*,audio/*,video/*,.pdf,.doc,.docx,.txt,.xls,.xlsx,.ppt,.pptx";
-  };
-
-  // Define getDialogTitle function
-  const getDialogTitle = () => {
-    if (selectedFiles.length === 0) return t('fileUpload.sendFile');
-    if (uploadMode === 'multiple') return t('fileUpload.sendImages', { count: selectedFiles.length });
-    
-    const file = selectedFiles[0];
-    if (file.type.startsWith('audio/')) return t('fileUpload.sendAudio');
-    if (file.type.startsWith('video/')) return t('fileUpload.sendVideo');
-    if (file.type.startsWith('image/')) return t('fileUpload.sendImage');
-    return t('fileUpload.sendFile');
-  };
-
-  // Define getInstructions function
-  const getInstructions = () => {
-    if (uploadMode === 'multiple') {
-      return t('fileUpload.multipleImagesNote');
-    }
-    return t('fileUpload.uploadDescription');
-  };
-
-  const handleDialogClose = () => {
-    if (!uploadInProgressRef.current) {
-      setIsOpen(false);
-      setSelectedFiles([]);
-      setUploadMode('single');
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    }
+  const getFileIconEl = (file) => {
+    if (file.type.startsWith('audio/')) return <Music className="h-6 w-6" />;
+    if (file.type.startsWith('video/')) return <Video className="h-6 w-6" />;
+    return <FileText className="h-6 w-6" />;
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => {
-      if (!open && !uploadInProgressRef.current) {
-        handleDialogClose();
-      } else {
-        setIsOpen(open);
-      }
-    }}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !uploadInProgressRef.current) handleClose();
+        else setIsOpen(open);
+      }}
+    >
       <DialogTrigger asChild>
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          className="h-12 w-12 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent"
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-10 w-10 rounded-full text-muted-foreground hover:text-primary-soft-foreground hover:bg-primary-soft shrink-0 transition-colors"
+          title={t('fileUpload.sendFile')}
         >
-          <PaperclipIcon className="h-5 w-5" />
+          <Paperclip className="h-[19px] w-[19px]" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl" onInteractOutside={handleDialogClose}>
-        <DialogHeader>
-          <DialogTitle className="text-foreground">{getDialogTitle()}</DialogTitle>
-          <p className="text-sm text-muted-foreground">
-            {getInstructions()}
-          </p>
+
+      <DialogContent className="sm:max-w-lg rounded-3xl p-6 border-border/80 bg-card shadow-card">
+        <DialogHeader className="space-y-1">
+          <DialogTitle className="text-lg font-bold">
+            {selectedFiles.length === 0
+              ? t('fileUpload.sendFile')
+              : uploadMode === 'multiple'
+              ? t('fileUpload.sendImages', { count: selectedFiles.length })
+              : t('fileUpload.sendFile')}
+          </DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground">
+            {uploadMode === 'multiple'
+              ? t('fileUpload.multipleImagesNote')
+              : t('fileUpload.selectFiles')}
+          </DialogDescription>
         </DialogHeader>
-        
-        {/* Add DialogDescription to fix the accessibility warning */}
-        <DialogDescription className="sr-only">
-          {t('fileUpload.uploadDescription')}
-        </DialogDescription>
-        
-        <div className="space-y-4">
-          {/* File Input */}
-          <div>
-            <Input
+
+        <div className="space-y-4 mt-2">
+          {/* Drag-and-drop zone */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              processFiles(e.dataTransfer.files);
+            }}
+            onClick={() => !uploading && fileInputRef.current?.click()}
+            className={`cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition-all ${
+              isDragging
+                ? 'border-primary bg-primary-soft/60'
+                : 'border-border hover:border-primary/40 bg-surface-subtle/40'
+            }`}
+          >
+            <input
               type="file"
-              onChange={handleFileSelect}
+              onChange={(e) => {
+                processFiles(e.target.files);
+                e.target.value = '';
+              }}
               ref={fileInputRef}
-              className="cursor-pointer bg-background text-foreground border-border file:text-foreground file:bg-accent file:border-0 file:rounded-md file:px-3 file:py-1 file:me-4 file:text-sm"
-              accept={getAcceptString()}
-              multiple={true}
+              className="hidden"
+              accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.txt,.xls,.xlsx,.ppt,.pptx"
+              multiple
               disabled={uploading}
             />
-            <p className="text-xs text-muted-foreground mt-1">
-              {uploadMode === 'multiple' 
-                ? t('fileUpload.selectMultiple')
-                : t('fileUpload.selectFiles')
-              }
+            <div className="w-11 h-11 rounded-2xl bg-primary-soft text-primary-soft-foreground mx-auto flex items-center justify-center mb-2.5">
+              <UploadCloud className="h-5 w-5" />
+            </div>
+            <p className="text-sm font-semibold text-foreground">Drop files here or browse</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              Images, videos, audio, and documents up to 10MB
             </p>
           </div>
 
-          {/* Files Preview */}
           {selectedFiles.length > 0 && (
-            <div className="border border-border rounded-xl p-4 bg-muted/20 backdrop-blur-sm">
-              {/* Single image - large preview */}
+            <div className="rounded-2xl border border-border/70 bg-surface-subtle/40 p-3">
               {uploadMode === 'single' && selectedFiles[0]?.type.startsWith('image/') ? (
-                <div className="relative group">
-                  <div className="relative overflow-hidden rounded-lg bg-black/5 dark:bg-white/5">
-                    <img 
-                      src={URL.createObjectURL(selectedFiles[0])} 
-                      alt={selectedFiles[0].name}
-                      className="w-full max-h-72 object-contain mx-auto"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="relative">
+                  <img
+                    src={URL.createObjectURL(selectedFiles[0])}
+                    alt={selectedFiles[0].name}
+                    className="w-full max-h-60 object-contain rounded-xl bg-card"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeFile(0)}
+                    disabled={uploading}
+                    className="cursor-pointer absolute top-2 end-2 h-7 w-7 rounded-full bg-card/90 text-foreground border border-border shadow-sm flex items-center justify-center hover:bg-destructive hover:text-destructive-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                  <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+                    <span className="truncate font-medium text-foreground">{selectedFiles[0].name}</span>
+                    <span>{formatFileSize(selectedFiles[0].size)}</span>
+                  </div>
+                </div>
+              ) : uploadMode === 'single' ? (
+                <div className="flex items-center gap-3 p-2">
+                  <div className="w-12 h-12 rounded-xl bg-primary-soft text-primary-soft-foreground flex items-center justify-center shrink-0">
+                    {getFileIconEl(selectedFiles[0])}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold truncate">{selectedFiles[0].name}</p>
+                    <p className="text-xs text-muted-foreground">{formatFileSize(selectedFiles[0].size)}</p>
                   </div>
                   <button
+                    type="button"
                     onClick={() => removeFile(0)}
-                    className="absolute top-2 end-2 bg-destructive/90 hover:bg-destructive text-destructive-foreground rounded-full w-8 h-8 flex items-center justify-center text-sm shadow-lg transition-all hover:scale-110"
                     disabled={uploading}
+                    className="cursor-pointer h-8 w-8 rounded-full hover:bg-destructive/10 text-muted-foreground hover:text-destructive flex items-center justify-center"
                   >
-                    ×
+                    <X className="h-4 w-4" />
                   </button>
-                  <div className="mt-3 flex items-center justify-between text-sm">
-                    <span className="text-foreground font-medium truncate max-w-[70%]">{selectedFiles[0].name}</span>
-                    <span className="text-muted-foreground">{formatFileSize(selectedFiles[0].size)}</span>
-                  </div>
-                </div>
-              ) : uploadMode === 'single' && !selectedFiles[0]?.type.startsWith('image/') ? (
-                /* Single non-image file */
-                <div className="relative p-4 border border-border rounded-lg bg-card">
-                  <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center text-2xl flex-shrink-0">
-                      {getFileIcon(selectedFiles[0])}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-foreground truncate">{selectedFiles[0].name}</p>
-                      <p className="text-sm text-muted-foreground">{formatFileSize(selectedFiles[0].size)}</p>
-                      <p className="text-xs text-muted-foreground/70 capitalize mt-1">
-                        {selectedFiles[0].type.split('/')[0]} • {selectedFiles[0].type.split('/')[1]}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => removeFile(0)}
-                      className="bg-destructive/90 hover:bg-destructive text-destructive-foreground rounded-full w-8 h-8 flex items-center justify-center text-sm shadow-md transition-all hover:scale-110 flex-shrink-0"
-                      disabled={uploading}
-                    >
-                      ×
-                    </button>
-                  </div>
                 </div>
               ) : (
-                /* Multiple images grid */
-                <div className="max-h-80 overflow-y-auto">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                    {selectedFiles.map((file, index) => (
-                      <div key={`${file.name}-${file.size}-${index}`} className="relative group aspect-square">
-                        <div className="absolute inset-0 rounded-lg overflow-hidden bg-black/5 dark:bg-white/5">
-                          <img 
-                            src={URL.createObjectURL(file)} 
-                            alt={file.name}
-                            className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                        </div>
-                        <button
-                          onClick={() => removeFile(index)}
-                          className="absolute top-1 end-1 bg-destructive/90 hover:bg-destructive text-destructive-foreground rounded-full w-6 h-6 flex items-center justify-center text-xs shadow-lg opacity-0 group-hover:opacity-100 transition-all hover:scale-110 z-10"
-                          disabled={uploading}
-                        >
-                          ×
-                        </button>
-                        <div className="absolute bottom-0 inset-x-0 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <p className="text-white text-xs truncate drop-shadow-lg">{formatFileSize(file.size)}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-xs text-primary mt-3 text-center font-medium">
-                    {t('fileUpload.imagesReady', { count: selectedFiles.length })}
-                  </p>
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-56 overflow-y-auto">
+                  {selectedFiles.map((file, idx) => (
+                    <div key={`${file.name}-${idx}`} className="relative aspect-square rounded-xl overflow-hidden bg-card">
+                      <img
+                        src={URL.createObjectURL(file)}
+                        alt={file.name}
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeFile(idx)}
+                        disabled={uploading}
+                        className="cursor-pointer absolute top-1 end-1 h-5 w-5 rounded-full bg-black/60 text-white flex items-center justify-center"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
           )}
 
-          {/* Upload Button */}
-          <Button 
-            onClick={handleUpload} 
-            disabled={uploading || selectedFiles.length === 0 || uploadInProgressRef.current}
-            className="w-full"
-          >
-            {uploading ? (
-              <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary-foreground me-2"></div>
-                {t('fileUpload.uploading', { count: selectedFiles.length })}
-              </>
-            ) : (
-              t('fileUpload.sendFiles', { count: selectedFiles.length })
-            )}
-          </Button>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={handleClose} disabled={uploading} className="rounded-xl">
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="button"
+              onClick={handleUpload}
+              disabled={uploading || selectedFiles.length === 0}
+              className="rounded-xl"
+              style={{
+                background:
+                  selectedFiles.length > 0
+                    ? 'linear-gradient(135deg, var(--bubble-own) 0%, var(--bubble-own-end) 100%)'
+                    : undefined,
+              }}
+            >
+              {uploading ? (
+                <span className="flex items-center gap-2">
+                  <span className="h-3.5 w-3.5 rounded-full border-2 border-primary-foreground/40 border-t-primary-foreground animate-spin" />
+                  {t('fileUpload.uploading', { count: selectedFiles.length })}
+                </span>
+              ) : (
+                t('fileUpload.sendFiles', { count: selectedFiles.length })
+              )}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
   );
 };
-
-// Paperclip Icon Component
-const PaperclipIcon = ({ className }) => (
-  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-  </svg>
-);
 
 export default FileUpload;

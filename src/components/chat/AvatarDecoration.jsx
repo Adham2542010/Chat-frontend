@@ -1,82 +1,40 @@
-import React, { useState, useEffect, memo, useRef } from 'react';
-import { getDecorationUrl } from '@/services/api';
-
-// Simple in-memory cache for loaded decorations
-const loadedCache = new Set();
+import React, { memo } from 'react';
+import { getDecorationUrl, loadedDecorationCache } from '@/services/api';
 
 /**
- * AvatarDecoration - Simple avatar decoration overlay with lazy loading
- *
- * @param {string} decorationId - The decoration ID (e.g., 'confetti_festive')
- * @param {string} size - Size class: 'sm' (32px), 'md' (48px), 'lg' (64px), 'xl' (96px), '2xl' (128px)
- * @param {string} className - Additional classes for the container
+ * AvatarDecoration - Avatar decoration overlay served from Cloudinary.
+ * Place directly inside a `relative` container matching the avatar circle's exact size.
+ * The image is drawn as soon as the first bytes arrive (no fade-in wait), so it
+ * appears together with the avatar.
  */
 const AvatarDecoration = memo(
-  ({ decorationId, size = 'md', className = '' }) => {
+  ({ decorationId, className = '', scale = 1.22 }) => {
     const url = getDecorationUrl(decorationId);
-    const containerRef = useRef(null);
-    const [isLoaded, setIsLoaded] = useState(() => url && loadedCache.has(url));
-    const [shouldLoad, setShouldLoad] = useState(() => url && loadedCache.has(url));
-
-    // Lazy loading with IntersectionObserver
-    useEffect(() => {
-      if (!url || loadedCache.has(url)) {
-        setShouldLoad(true);
-        return;
-      }
-
-      const observer = new IntersectionObserver(
-        (entries) => {
-          if (entries[0].isIntersecting) {
-            setShouldLoad(true);
-            observer.disconnect();
-          }
-        },
-        { rootMargin: '100px', threshold: 0 }
-      );
-
-      if (containerRef.current) {
-        observer.observe(containerRef.current);
-      }
-
-      return () => observer.disconnect();
-    }, [url]);
 
     if (!decorationId || !url) return null;
 
-    const sizeClasses = {
-      sm: 'w-8 h-8',
-      md: 'w-12 h-12',
-      lg: 'w-16 h-16',
-      xl: 'w-24 h-24',
-      '2xl': 'w-32 h-32',
-    };
-
-    const sizeClass = sizeClasses[size] || sizeClasses.md;
-
     return (
       <div
-        ref={containerRef}
         className={`absolute inset-0 flex items-center justify-center pointer-events-none z-10 ${className}`}
-        style={{ transform: 'scale(1.4)' }}
+        style={{ transform: `scale(${scale})` }}
       >
-        {shouldLoad && (
-          <img
-            src={url}
-            alt=""
-            className={`${sizeClass} object-contain transition-opacity duration-200 ${isLoaded ? 'opacity-100' : 'opacity-0'}`}
-            loading="lazy"
-            decoding="async"
-            onLoad={() => {
-              loadedCache.add(url);
-              setIsLoaded(true);
-            }}
-          />
-        )}
+        <img
+          src={url}
+          alt=""
+          className="w-full h-full object-contain"
+          loading="eager"
+          decoding="async"
+          draggable="false"
+          onLoad={() => {
+            loadedDecorationCache.add(url);
+          }}
+        />
       </div>
     );
   },
-  (prev, next) => prev.decorationId === next.decorationId && prev.size === next.size
+  (prev, next) =>
+    prev.decorationId === next.decorationId &&
+    prev.scale === next.scale
 );
 
 AvatarDecoration.displayName = 'AvatarDecoration';

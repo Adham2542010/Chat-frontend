@@ -1,8 +1,9 @@
 /* eslint-disable no-restricted-globals */
 // Service Worker for caching static assets
 
-const CACHE_NAME = 'chat-app-v1';
-const STATIC_CACHE_NAME = 'chat-app-static-v1';
+const CACHE_NAME = 'chat-app-v2';
+const STATIC_CACHE_NAME = 'chat-app-static-v2';
+const DECORATION_CACHE_NAME = 'chat-app-decorations-v1';
 const API_CACHE_NAME = 'chat-app-api-v1';
 
 // Assets to cache on install
@@ -30,6 +31,7 @@ self.addEventListener('activate', (event) => {
           .filter((cacheName) => {
             return cacheName !== CACHE_NAME &&
                    cacheName !== STATIC_CACHE_NAME &&
+                   cacheName !== DECORATION_CACHE_NAME &&
                    cacheName !== API_CACHE_NAME;
           })
           .map((cacheName) => caches.delete(cacheName))
@@ -46,6 +48,24 @@ self.addEventListener('fetch', (event) => {
 
   // Skip non-GET requests
   if (request.method !== 'GET') {
+    return;
+  }
+
+  // Cache Cloudinary decoration images with cache-first strategy
+  if (url.origin === 'https://res.cloudinary.com' && url.pathname.includes('/dblxnlpnw/image/upload/')) {
+    event.respondWith(
+      caches.open(DECORATION_CACHE_NAME).then((cache) => {
+        return cache.match(request).then((cached) => {
+          if (cached) return cached;
+          return fetch(request).then((response) => {
+            if (response && (response.ok || response.type === 'opaque')) {
+              cache.put(request, response.clone());
+            }
+            return response;
+          });
+        });
+      })
+    );
     return;
   }
 

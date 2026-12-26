@@ -4,6 +4,7 @@ import { useAuth } from './AuthContext';
 
 const SocketContext = createContext();
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useSocket = () => {
   const context = useContext(SocketContext);
   if (!context) {
@@ -17,8 +18,8 @@ export const SocketProvider = ({ children }) => {
   const [isConnected, setIsConnected] = useState(false);
   const [connectionState, setConnectionState] = useState('disconnected'); // 'connecting', 'connected', 'disconnected', 'reconnecting'
   const { user } = useAuth();
+  const userId = user?.id || user?._id || null;
   const [group, setGroup] = useState(null);
-  const reconnectTimeoutRef = useRef(null);
   const mountedRef = useRef(true);
 
   // Cleanup on unmount
@@ -26,25 +27,29 @@ export const SocketProvider = ({ children }) => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
-      }
     };
   }, []);
 
+  // When the user logs out (userId becomes null), reset socket state.
+  // Render-phase adjustment instead of setState inside the effect below.
+  const [prevUserId, setPrevUserId] = useState(userId);
+  if (prevUserId !== userId && !userId) {
+    setPrevUserId(userId);
+    socketService.disconnect();
+    setSocket(null);
+    setIsConnected(false);
+    setConnectionState('disconnected');
+  }
+
   useEffect(() => {
-    if (!user) {
-      // Disconnect when user logs out
-      socketService.disconnect();
-      setSocket(null);
-      setIsConnected(false);
-      setConnectionState('disconnected');
+    if (!userId) {
       return;
     }
 
     const token = localStorage.getItem('token');
     if (!token) return;
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- connecting state reflects a socket that was just created in this effect
     setConnectionState('connecting');
     const socketInstance = socketService.connect(token);
     
@@ -52,7 +57,7 @@ export const SocketProvider = ({ children }) => {
       if (!mountedRef.current) return;
       setIsConnected(true);
       setConnectionState('connected');
-      if (process.env.NODE_ENV === 'development') {
+      if (import.meta.env.DEV) {
         console.log('✅ Socket connected');
       }
     };
@@ -61,7 +66,7 @@ export const SocketProvider = ({ children }) => {
       if (!mountedRef.current) return;
       setIsConnected(false);
       setConnectionState(reason === 'io client disconnect' ? 'disconnected' : 'reconnecting');
-      if (process.env.NODE_ENV === 'development') {
+      if (import.meta.env.DEV) {
         console.log('❌ Socket disconnected:', reason);
       }
     };
@@ -70,7 +75,7 @@ export const SocketProvider = ({ children }) => {
       if (!mountedRef.current) return;
       setIsConnected(true);
       setConnectionState('connected');
-      if (process.env.NODE_ENV === 'development') {
+      if (import.meta.env.DEV) {
         console.log('🔄 Socket reconnected after', attemptNumber, 'attempts');
       }
     };
@@ -78,7 +83,7 @@ export const SocketProvider = ({ children }) => {
     const handleReconnectAttempt = (attemptNumber) => {
       if (!mountedRef.current) return;
       setConnectionState('reconnecting');
-      if (process.env.NODE_ENV === 'development') {
+      if (import.meta.env.DEV) {
         console.log('🔄 Reconnection attempt', attemptNumber);
       }
     };
@@ -86,30 +91,32 @@ export const SocketProvider = ({ children }) => {
     const handleConnectError = (error) => {
       if (!mountedRef.current) return;
       setConnectionState('reconnecting');
-      if (process.env.NODE_ENV === 'development') {
+      if (import.meta.env.DEV) {
         console.error('❌ Socket connection error:', error.message);
       }
     };
 
     socketInstance.on('connect', handleConnect);
     socketInstance.on('disconnect', handleDisconnect);
-    socketInstance.on('reconnect', handleReconnect);
-    socketInstance.on('reconnect_attempt', handleReconnectAttempt);
     socketInstance.on('connect_error', handleConnectError);
+    // reconnect/reconnect_attempt are Manager events in Socket.IO v4
+    const manager = socketInstance.io;
+    manager.on('reconnect', handleReconnect);
+    manager.on('reconnect_attempt', handleReconnectAttempt);
 
     setSocket(socketInstance);
 
     return () => {
       socketInstance.off('connect', handleConnect);
       socketInstance.off('disconnect', handleDisconnect);
-      socketInstance.off('reconnect', handleReconnect);
-      socketInstance.off('reconnect_attempt', handleReconnectAttempt);
       socketInstance.off('connect_error', handleConnectError);
+      manager.off('reconnect', handleReconnect);
+      manager.off('reconnect_attempt', handleReconnectAttempt);
       socketService.disconnect();
       setIsConnected(false);
       setConnectionState('disconnected');
     };
-  }, [user]);
+  }, [userId]);
 
   // Handle group creation events
   useEffect(() => {
@@ -133,7 +140,7 @@ export const SocketProvider = ({ children }) => {
       socket.emit(event, data, callback);
       return true;
     }
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       console.warn('Socket not connected, cannot emit:', event);
     }
     return false;

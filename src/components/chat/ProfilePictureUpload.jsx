@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -7,7 +7,7 @@ import api, { toAbsoluteUrl } from '@/services/api';
 import { Cropper, CircleStencil } from 'react-advanced-cropper';
 import 'react-advanced-cropper/dist/style.css';
 
-const ProfilePictureUpload = React.forwardRef(({ open: externalOpen, onOpenChange, customTrigger }, ref) => {
+const ProfilePictureUpload = React.forwardRef(({ open: externalOpen, onOpenChange, customTrigger }) => {
   const { user, updateProfile } = useAuth();
   const [internalOpen, setInternalOpen] = useState(false);
   
